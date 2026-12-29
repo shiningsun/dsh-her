@@ -2,78 +2,80 @@
 
 # 🐳 dsh-her
 
-**鲸鱼娘的身体引擎** · 住在壁纸里、浮在桌面上、住在网页和手机里<br>
-会说话、会听、会先开口、记得你
+**A body engine for AI companions** · Living in your wallpaper, on your desktop, and on the web and mobile<br>
+She talks, listens, speaks first, and remembers you
 
 *A body engine for AI desktop companions — a [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) plugin.*
 
 [![npm](https://img.shields.io/npm/v/dsh-her?color=2b6cb0&label=npm&logo=npm)](https://www.npmjs.com/package/dsh-her)
-[![下载量](https://img.shields.io/npm/dm/dsh-her?color=2b6cb0&label=%E4%B8%8B%E8%BD%BD%E9%87%8F)](https://www.npmjs.com/package/dsh-her)
+[![Downloads](https://img.shields.io/npm/dm/dsh-her?color=2b6cb0&label=downloads)](https://www.npmjs.com/package/dsh-her)
 [![dsh-pick](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/AIcivilization/dsh-pick/catalog/badge/dsh-her.json)](https://github.com/AIcivilization/dsh-pick)
-[![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-macOS%20%7C%20Windows%20%7C%20%E7%BD%91%E9%A1%B5-0f766e)](#安装)
+[![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Web-0f766e)](#installation)
 [![License: MIT](https://img.shields.io/github/license/AIcivilization/dsh-her?color=64748b)](https://github.com/AIcivilization/dsh-her/blob/main/LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/AIcivilization/dsh-her?style=social)](https://github.com/AIcivilization/dsh-her/stargazers)
 
-[使用说明](https://github.com/AIcivilization/dsh-her/blob/main/docs/使用说明.md) · [项目网页](https://aicivilization.github.io/dsh-her/) · [反馈问题](https://github.com/AIcivilization/dsh-her/issues) · 觉得好玩，点个 ⭐ Star
+[User Guide](https://github.com/AIcivilization/dsh-her/blob/main/docs/使用说明.md) · [Project Website](https://aicivilization.github.io/dsh-her/) · [Report an Issue](https://github.com/AIcivilization/dsh-her/issues) · Enjoying the project? Give it a ⭐
 
 </div>
 
-## 默认设计包 · 听澜、汐音与小鲸
+## Default Design Packs · Tinglan, Xiyin, and Little Whale
 
-[![听澜与汐音的桌宠、对话头像和动态壁纸演示](https://aicivilization.github.io/dsh-her/designs/dsh-her-tinglan-xiyin.jpg)](https://aicivilization.github.io/dsh-her/#designs)
+[![Demo of Tinglan's and Xiyin's desktop pets, chat avatars, and live wallpapers](https://aicivilization.github.io/dsh-her/designs/dsh-her-tinglan-xiyin.jpg)](https://aicivilization.github.io/dsh-her/#designs)
 
-**[观看 21.5 秒演示](https://aicivilization.github.io/dsh-her/#designs)** · [下载 MP4](https://aicivilization.github.io/dsh-her/designs/dsh-her-tinglan-xiyin.mp4)
+**[Watch the 21.5-second demo](https://aicivilization.github.io/dsh-her/#designs)** · [Download MP4](https://aicivilization.github.io/dsh-her/designs/dsh-her-tinglan-xiyin.mp4)
 
-第一次打开「她」，选一个喜欢的角色就能开始。可以勾选多套，再指定先使用谁。也可以导入自己的 ZIP，或选「先跳过，以后自己做」。跳过后，在「制作形象」里从头做，或在「设计包 → 默认设计包」里随时回来选。
+The first time you open **Her**, pick a character you like and you are ready to go. You can tick several packs and choose who is used first. You can also import your own ZIP, or choose "Skip for now; I'll make my own later". After skipping, start from scratch in **Create Appearance**, or come back any time under **Design Packs → Default Design Packs**.
 
-| 设计包 | 风格 | 下载 |
+| Design pack | Style | Download |
 | --- | --- | --- |
-| 听澜 | 真人风格，临窗听海、月下船灯 | [ZIP · 37.2 MB](https://github.com/AIcivilization/dsh-her/releases/download/v0.11.0/tinglan-whale-1.0.1.zip) |
-| 汐音 | 二次元风格，灯塔听潮、晚霞纸船 | [ZIP · 23.3 MB](https://github.com/AIcivilization/dsh-her/releases/download/v0.11.0/xiyin-tide-1.0.0.zip) |
-| 小鲸 · **社区版** | 经典鲸鱼娘，海边值班、趁热开饭 | [ZIP · 11.5 MB](https://github.com/AIcivilization/dsh-her/releases/download/design-whale-maid-community-v1.0.0/whale-maid-community-1.0.0.zip) |
+| Tinglan | Realistic style: listening to the sea by a window, boat lights under the moon | [ZIP · 37.2 MB](https://github.com/AIcivilization/dsh-her/releases/download/v0.11.0/tinglan-whale-1.0.1.zip) |
+| Xiyin | Anime style: listening to the tide by a lighthouse, paper boats at sunset | [ZIP · 23.3 MB](https://github.com/AIcivilization/dsh-her/releases/download/v0.11.0/xiyin-tide-1.0.0.zip) |
+| Little Whale · **Community edition** | The classic Whale Girl: seaside duty, meals served hot | [ZIP · 11.5 MB](https://github.com/AIcivilization/dsh-her/releases/download/design-whale-maid-community-v1.0.0/whale-maid-community-1.0.0.zip) |
 
-三套都有透明桌宠、对话头像、三幅壁纸、开机动画、皮肤、三视图和人设。听澜与汐音使用动态壁纸，小鲸使用静态插画。首启只下载勾选的包，之后可在「她 → 设计包 → 默认设计包」补装。下载好的 ZIP 可以直接导入，无需解压。
+All three include a transparent desktop pet, chat avatars, three wallpapers, an opening animation, a skin, three-view sheets, and a persona. Tinglan and Xiyin use live wallpapers; Little Whale uses static illustrations. On first launch only the ticked packs are downloaded; the others can be installed later under **Her → Design Packs → Default Design Packs**. A downloaded ZIP can be imported directly without unpacking.
 
-**小鲸 · 经典鲸鱼娘社区版** 是非官方同人作品。原型「溟月」由 [上善无形](https://www.bilibili.com/opus/1231977657712771073) 创作，女仆版由 [ZipZipPipe](https://space.bilibili.com/4168597) 设计。动画和动作提示词来自 PC2005-cloud 的 [https://github.com/PC2005-cloud/dsh-pet](https://github.com/PC2005-cloud/dsh-pet)。[AIcivilization](https://github.com/AIcivilization/dsh-her) 适配了场景编排，保留 12 段原动画，新增 AI 辅助绘制的壁纸和三视图、皮肤及像素背景。按 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans) 署名、非商业性使用、相同方式共享。公开分享时请保留原项目链接、署名和修改说明。[完整来源及许可正文](https://aicivilization.github.io/dsh-her/designs/whale-maid-community-credits.txt) 同时收录于 ZIP 的 `README.md`。
+**Little Whale · Classic Whale Girl community edition** is an unofficial fan work. The original character "溟月" (Mingyue) was created by [上善无形](https://www.bilibili.com/opus/1231977657712771073), and the maid version was designed by [ZipZipPipe](https://space.bilibili.com/4168597). The animation and motion prompts come from PC2005-cloud's [https://github.com/PC2005-cloud/dsh-pet](https://github.com/PC2005-cloud/dsh-pet). [AIcivilization](https://github.com/AIcivilization/dsh-her) adapted the scene choreography, kept the original 12 animation clips, and added AI-assisted wallpapers, three-view sheets, a skin, and pixel backgrounds. Licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans): attribution, non-commercial use, share-alike. When sharing publicly, please keep the original project link, the credits, and a note of what changed. The [full sources and license text](https://aicivilization.github.io/dsh-her/designs/whale-maid-community-credits.txt) are also included in the ZIP's `README.md`.
 
-**听澜、汐音与演示视频** 由 AIcivilization 创作。仅限个人使用，请保留署名，未经许可不得再分发。插件源代码采用 MIT 许可。
+**Tinglan, Xiyin, and the demo video** were created by AIcivilization. For personal use only; please keep the credits, and do not redistribute without permission. The plugin source code is MIT licensed.
 
-## 她能做什么
+## What She Can Do
 
-- 🏠 **住在哪儿都行**：壁纸里、桌面上、dsh 网页里；手机打开 dsh 网页也能找到她。
-- 🎙️ **语音聊天**：按一下快捷键说话，说完自动发出；她说话时你开口就能打断她。
-- 💬 **会先开口**：你回到电脑前、有事快到了，她会主动说一句。不吵，夜里不打扰。
-- 🫧 **碰她有反应**：点她马上有动作，按住是摸摸头。
-- 📒 **记得你**：你说过的事她记得，只存在你自己的电脑上。
-- 🎭 **好几个角色**：各有人设、声音和形象，粘贴一张人设卡就能开始。
-- 🎨 **样子随你换**：六套初始模版和素材指南；皮肤、开机动画、别人做的设计包都能装。
-- 👾 **像素表情**：把照片、视频（绿幕也能抠干净）变成会动的像素画，导出 GIF 发微信当表情；也能掷骰子、跟 AI 说一句话来做，当开机动画或 dsh 对话背景。
+- 🏠 **Live almost anywhere**: in your wallpaper, on your desktop, or inside the DSH web app. You can also find her by opening the DSH web app on your phone.
+- 🎙️ **Chat by voice**: press a shortcut and speak; your message is sent automatically when you finish. You can interrupt her simply by speaking while she is talking.
+- 💬 **Speak first**: she can greet you when you return to your computer or remind you when something is approaching. She stays quiet when needed and does not disturb you at night.
+- 🫧 **Respond to touch**: click her for an immediate reaction, or press and hold to pat her head.
+- 📒 **Remember you**: she remembers what you tell her, with memories stored only on your own computer.
+- 🎭 **Support multiple characters**: each has its own persona, voice, and appearance. Paste a persona card to get started.
+- 🌐 **Chinese and English settings**: switch the settings page between 中文 and English with the persistent **语言 / Language** selector.
+- 🧰 **Configurable tool allowlist**: search and check exact DSH tool names under **Her → System → Tools**, such as `web_fetch` and `web_search`, while leaving shell, filesystem, and other global tools denied by default.
+- 🎨 **Customize her appearance**: six starter templates and asset guides, plus installable skins, opening animations, and community design packs.
+- 👾 **Create pixel art and stickers**: turn photos or videos—including green-screen footage—into animated pixel art and export GIFs as WeChat stickers. You can also roll dice or describe an idea to the AI, then use the result as an opening animation or DSH conversation background.
 
-## 安装
+## Installation
 
-在 dsh 的插件页搜 `dsh-her` 安装。首次启动会打开选择页，也可以点 dsh 左侧的「她」进入。看桌宠无需先配置模型，聊天功能需要可用的模型。
+Search for `dsh-her` on DSH's Plugins page and install it. The first launch opens the character picker; you can also click **Her** in DSH's left sidebar to get there. The desktop pet works without configuring a model first; chatting needs a working model.
 
-支持 dsh 0.2.x、0.3.x（从 0.3.0-rc.1 起）和 0.4.x。使用 [dsh 0.4.0-rc.1](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.0-rc.1) 或其他 0.4.x 版本时，请将 `dsh-her` 更新到 **0.11.3** 或更高版本，然后重启 dsh。
+DSH 0.2.x, 0.3.x (from 0.3.0-rc.1), and 0.4.x are supported. When using [dsh 0.4.0-rc.1](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.4.0-rc.1) or another 0.4.x version, update `dsh-her` to **0.11.3** or later, then restart dsh.
 
-dsh 桌面版自带运行时。使用命令行版时，dsh 0.2.3-alpha.2 起需要 Node.js 24.22.3（24.x 系列内可用更高版本）或 26.13.1 及以上。
+DSH Desktop ships its own runtime. With the CLI, dsh 0.2.3-alpha.2 and later require Node.js 24.22.3 (later 24.x versions are fine) or 26.13.1 and later.
 
-- **dsh 版**：她住在 dsh 网页里。
-- **dsh + 桌面版**（Mac、Windows 上默认）：再加一个桌面程序，她能浮在桌面上、住进壁纸里。dsh 启动后自己下载安装，Mac 约 150 MB，Windows 约 210 MB。只想要 dsh 版，在「她」页面点"只要 dsh 版"。
+- **DSH version**: she lives inside the DSH web app.
+- **DSH + Desktop version** (the default on macOS and Windows): an additional desktop application lets her float above your windows or live in your wallpaper. DSH downloads and installs it automatically after startup; the download is approximately 150 MB on macOS and 210 MB on Windows. If you only want the DSH version, click **DSH only** on the **Her** page.
 
-说话：**⌃⌥空格**（Windows：Ctrl+Alt+空格）；打开对话小条：**⌃⌥↩**（Windows：Ctrl+Alt+Enter）。
+Talk to her: **⌃⌥Space** (Windows: **Ctrl+Alt+Space**). Open the conversation bar: **⌃⌥Enter** (Windows: **Ctrl+Alt+Enter**).
 
-## 隐私
+## Privacy
 
-记忆和设置都存在你自己的电脑上，API key 存在系统钥匙串里。默认设计包的封面从项目官网加载，选中并确认后才下载对应的 ZIP。下载时会校验文件大小和 SHA-256。
+No usage data is collected. Memories and settings are stored on your own computer, and API keys are stored in the system keychain. The default design packs' cover images load from the project website; a pack's ZIP is downloaded only after you select and confirm it. Downloads are verified by file size and SHA-256.
 
-## 一起来玩
+## Get Involved
 
-做了好玩的皮肤、形象、像素动画或像素表情，分享出来：[怎么做、怎么分享](https://github.com/AIcivilization/dsh-her/blob/main/CONTRIBUTING.md) · [作品投稿](https://github.com/AIcivilization/dsh-her/issues/new?template=design-pack.yml) · [作品墙](https://aicivilization.github.io/dsh-her/#works)。
+Share the skins, appearances, pixel animations, and pixel stickers you create: [how to make and share them](https://github.com/AIcivilization/dsh-her/blob/main/CONTRIBUTING.md) · [submit your work](https://github.com/AIcivilization/dsh-her/issues/new?template=design-pack.yml) · [community gallery](https://aicivilization.github.io/dsh-her/#works).
 
-## 致谢
+## Acknowledgements
 
-- [@wazgii](https://github.com/wazgii)：找到了她说话时的两个问题：主动说的短句没有声音、两句话叠在一起播，把原因一步步查清楚，还给出了修法（[#1](https://github.com/AIcivilization/dsh-her/issues/1)）。
+- [@wazgii](https://github.com/wazgii): identified two voice playback issues—short proactive messages had no audio, and two sentences could play simultaneously—diagnosed their causes step by step, and proposed fixes ([#1](https://github.com/AIcivilization/dsh-her/issues/1)).
 
 ---
 
-[使用说明](https://github.com/AIcivilization/dsh-her/blob/main/docs/使用说明.md) · [一起来玩](https://github.com/AIcivilization/dsh-her/blob/main/CONTRIBUTING.md) · MIT 许可
+[User Guide](https://github.com/AIcivilization/dsh-her/blob/main/docs/使用说明.md) · [Get Involved](https://github.com/AIcivilization/dsh-her/blob/main/CONTRIBUTING.md) · MIT License

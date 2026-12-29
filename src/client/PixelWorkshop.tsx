@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPoi
 import { herApi, type ChatView, type DraftView } from './api.ts'
 import { inkOf, PixelFrame, probePixel } from './pixel/host.ts'
 import { FACES, hslHex, rollDice, type DiceRoll } from '../core/pixel-dice.ts'
-import { cleanLook, codeBytes, PIXEL_SIZES, sizeText, STYLE_NAME, PIXEL_STYLES, type PixelInfo, type PixelLook } from '../core/pixel.ts'
+import { cleanLook, codeBytes, PIXEL_SIZES, sizeText, PIXEL_STYLES, type PixelInfo, type PixelLook } from '../core/pixel.ts'
 import { describeChange, infoOverride, withInfo, withoutInfo, WORKSHOP_FPS, WORKSHOP_GRIDS, type InfoChange } from '../core/pixel-workshop.ts'
 import type { Picture } from '../core/pixel-picture.ts'
 import { MOTIONS, pictureCode, readPictureFile, type Motion } from '../core/pixel-motion.ts'
@@ -20,12 +20,28 @@ import { readGifSource, type GifSource } from '../core/pixel-gif.ts'
 import { withBrand } from '../core/pixel-brand.ts'
 import { showIntro } from './intro-show.ts'
 import { showPixelBackground } from './pixel-bg.ts'
+import { useT } from './i18n.tsx'
 
 type Note = { kind: 'ok' | 'error'; text: string; chat?: boolean }
 
 const RECENT = 'dsh-her.dice'
 /** Things to start from, ours. */
-const IDEAS = ['一只小鲸鱼从左边游到右边，一路吐泡泡', '下雪的夜晚，一盏路灯亮着', '一颗跳动的心，跳的时候冒出小星星', '海浪拍上沙滩，留下一个贝壳']
+const IDEAS: Array<[string, string]> = [
+  ['一只小鲸鱼从左边游到右边，一路吐泡泡', 'A little whale swims from left to right, blowing bubbles'],
+  ['下雪的夜晚，一盏路灯亮着', 'A street lamp glows on a snowy night'],
+  ['一颗跳动的心，跳的时候冒出小星星', 'A beating heart releases tiny stars with every beat'],
+  ['海浪拍上沙滩，留下一个贝壳', 'Waves wash onto a beach and leave a seashell'],
+]
+const MOTION_TEXT: Record<Motion, { name: [string, string]; about: [string, string] }> = {
+  float: { name: ['浮动', 'Float'], about: ['轻轻上下浮着', 'Gently float up and down'] },
+  breathe: { name: ['呼吸', 'Breathe'], about: ['上半身慢慢起伏，脚不动', 'Upper body rises and falls slowly while the feet stay still'] },
+  sway: { name: ['摇摆', 'Sway'], about: ['跟着节奏左右晃，越往上晃得越多', 'Sway from side to side, with more movement higher up'] },
+  hop: { name: ['跳一跳', 'Hop'], about: ['原地一跳一跳', 'Hop in place'] },
+  walk: { name: ['走来走去', 'Walk'], about: ['从左走到右，转身走回来', 'Walk left to right, then turn and walk back'] },
+  turn: { name: ['转身', 'Turn'], about: ['每两秒转一次身', 'Turn around every two seconds'] },
+  sparkle: { name: ['闪闪发光', 'Sparkle'], about: ['身边冒出一闪一闪的小星星', 'Tiny twinkling stars appear nearby'] },
+  still: { name: ['不动', 'Still'], about: ['站着不动（多帧的话只换帧）', 'Stand still (multi-frame images only change frames)'] },
+}
 const inkFor = (color: string) => inkOf(color, '--dsw-alias-label-primary')
 
 function readRecent(): string[] {
@@ -91,6 +107,7 @@ function hexHsl(hex: string): [number, number, number] {
 }
 /** 调色轮: the angle is the hue, the distance from the middle how strong; a slider for how light. Or dsh's own colour. */
 function ColorWheel({ value, onPick }: { value: string; onPick: (color: string) => void }) {
+  const t = useT()
   const theme = value === 'theme'
   const [h, s, l] = theme ? [210, 0.7, 0.62] : hexHsl(value.length === 4 ? `#${value[1]}${value[1]}${value[2]}${value[2]}${value[3]}${value[3]}` : value)
   const wheel = useRef<HTMLDivElement>(null)
@@ -111,16 +128,16 @@ function ColorWheel({ value, onPick }: { value: string; onPick: (color: string) 
         className={`her-wheel${theme ? ' off' : ''}`}
         style={{ background: `radial-gradient(circle closest-side, hsl(0 0% ${Math.round((theme ? 0.62 : l) * 100)}%), transparent), conic-gradient(${stops})` }}
         role="slider"
-        aria-label="颜色"
-        aria-valuetext={theme ? '跟着 dsh 的颜色' : value}
+        aria-label={t('颜色', 'Color')}
+        aria-valuetext={theme ? t('跟着 dsh 的颜色', 'Follow the DSH color') : value}
         onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); pick(e) }}
         onPointerMove={e => { if (e.buttons === 1) pick(e) }}
       >
         {!theme && <i style={{ left: `${50 + Math.sin(angle) * s * 50}%`, top: `${50 - Math.cos(angle) * s * 50}%`, background: value }} />}
       </div>
       <div className="her-wheel-side">
-        <label className="her-muted"><input type="checkbox" checked={theme} onChange={e => onPick(e.target.checked ? 'theme' : '#5b9cf0')} /> 跟着 dsh 的颜色</label>
-        <span className="her-range"><input type="range" min={30} max={85} disabled={theme} value={Math.round(l * 100)} onChange={e => onPick(hslHex(h, s, Number(e.target.value) / 100))} /><i>亮度</i></span>
+        <label className="her-muted"><input type="checkbox" checked={theme} onChange={e => onPick(e.target.checked ? 'theme' : '#5b9cf0')} /> {t('跟着 dsh 的颜色', 'Follow the DSH color')}</label>
+        <span className="her-range"><input type="range" min={30} max={85} disabled={theme} value={Math.round(l * 100)} onChange={e => onPick(hslHex(h, s, Number(e.target.value) / 100))} /><i>{t('亮度', 'Lightness')}</i></span>
         {!theme && <span className="her-wheel-chip" style={{ background: value }}>{value}</span>}
       </div>
     </div>
@@ -128,6 +145,7 @@ function ColorWheel({ value, onPick }: { value: string; onPick: (color: string) 
 }
 
 export function PixelWorkshop({ id, onClose, files }: { id: string; onClose: () => void; files?: File[] }) {
+  const t = useT()
   const [draft, setDraft] = useState<DraftView>()
   const [look, setLook] = useState<PixelLook>()
   const [name, setName] = useState('')
@@ -256,7 +274,7 @@ export function PixelWorkshop({ id, onClose, files }: { id: string; onClose: () 
     return () => { gone = true }
   }, [draft?.code])
 
-  if (draft === undefined || look === undefined) return note === undefined ? null : <section className="her-card"><p className="her-danger">{note.text}</p><button className="her-btn" onClick={onClose}>返回</button></section>
+  if (draft === undefined || look === undefined) return note === undefined ? null : <section className="her-card"><p className="her-danger">{note.text}</p><button className="her-btn" onClick={onClose}>{t('返回', 'Back')}</button></section>
 
   const changeLook = (change: Partial<PixelLook>) => {
     const next = { ...look, ...change }
@@ -321,7 +339,7 @@ export function PixelWorkshop({ id, onClose, files }: { id: string; onClose: () 
   const saveAnd = async (then?: (pixel: string) => Promise<Note>) => {
     const pixel = await save()
     if (pixel === undefined) return
-    setNote(then === undefined ? { kind: 'ok', text: `存好了：「${name.trim() || draft.name}」，在像素动画列表里。之后再存，就是更新它。` } : await then(pixel))
+    setNote(then === undefined ? { kind: 'ok', text: t(`存好了：「${name.trim() || draft.name}」，在像素动画列表里。之后再存，就是更新它。`, `Saved “${name.trim() || draft.name}” to the pixel animation list. Saving again will update it.`) } : await then(pixel))
   }
   const exportJs = () => {
     const url = URL.createObjectURL(new Blob([withBrand(draft.code)], { type: 'text/javascript' }))
@@ -337,8 +355,8 @@ export function PixelWorkshop({ id, onClose, files }: { id: string; onClose: () 
     const r = await herApi.introSet({ source: `pixel:${pixel}`, look, on: true, dsh: true })
     if (!r.ok) return { kind: 'error', text: r.message }
     showIntro({ pixel: { id: pixel, look }, when: 'every' })
-    const big = size > PIXEL_SIZES.intro ? `这个动画约 ${sizeText(size)}，当开机动画建议 200 KB 以内：她每次出场都要先把它读进来、跑起来，小一点开得快（格子矮一点、帧少一点就小了）。` : ''
-    return { kind: 'ok', text: `开机动画换成「${name.trim() || draft.name}」了，刚才先放了一遍。以后她在桌面上出场、打开 dsh 网页时都会播（${r.intro.when === 'every' ? '每次' : '每天第一次'}）。多久播一次在「像素动画」页里改。${big}` }
+    const big = size > PIXEL_SIZES.intro ? t(`这个动画约 ${sizeText(size)}，当开机动画建议 200 KB 以内：她每次出场都要先把它读进来、跑起来，小一点开得快（格子矮一点、帧少一点就小了）。`, `This animation is about ${sizeText(size)}. For a startup animation, keep it under 200 KB: she must load and run it every time she appears, so a smaller file starts faster (use a smaller grid or fewer frames).`) : ''
+    return { kind: 'ok', text: t(`开机动画换成「${name.trim() || draft.name}」了，刚才先放了一遍。以后她在桌面上出场、打开 dsh 网页时都会播（${r.intro.when === 'every' ? '每次' : '每天第一次'}）。多久播一次在「像素动画」页里改。${big}`, `The startup animation is now “${name.trim() || draft.name}” and was just previewed. It will play when she appears on the desktop or when the DSH web app opens (${r.intro.when === 'every' ? 'every time' : 'the first time each day'}). Change its frequency on the Pixel Animations page. ${big}`) }
   })
   /** The chat background: on, and when it was off, played at more times than a click, so it is seen. */
   const useAsBackground = () => saveAnd(async pixel => {
@@ -347,11 +365,11 @@ export function PixelWorkshop({ id, onClose, files }: { id: string; onClose: () 
     const r = await herApi.pixelsBackground({ on: true, id: pixel, look, ...(wasOff ? { triggers: { click: true, open: true, reply: true } } : {}) })
     if (!r.ok) return { kind: 'error', text: r.message }
     const shown = showPixelBackground(r.background)
-    const when = [r.background.triggers.loop ? '一直在播' : '', r.background.triggers.open ? '打开 dsh 时' : '', r.background.triggers.reply ? 'dsh 回答完' : '', r.background.triggers.click ? '点一下对话空白处' : '', r.background.triggers.send ? '你发出消息' : ''].filter(Boolean)
+    const when = [r.background.triggers.loop ? t('一直在播', 'Playing continuously') : '', r.background.triggers.open ? t('打开 dsh 时', 'When DSH opens') : '', r.background.triggers.reply ? t('dsh 回答完', 'After a DSH reply') : '', r.background.triggers.click ? t('点一下对话空白处', 'When empty conversation space is clicked') : '', r.background.triggers.send ? t('你发出消息', 'When you send a message') : ''].filter(Boolean)
     return {
       kind: 'ok',
       chat: shown,
-      text: `dsh 对话背景换成「${name.trim() || draft.name}」了。它在对话的后面淡淡地播：${when.join('、') || '现在什么时候都不播，去「像素动画」页勾上'}。${shown ? '打开任何一个对话就会先放一遍。' : '手机上、开了"减少动态效果"时不播。'}`,
+      text: t(`dsh 对话背景换成「${name.trim() || draft.name}」了。它在对话的后面淡淡地播：${when.join('、') || '现在什么时候都不播，去「像素动画」页勾上'}。${shown ? '打开任何一个对话就会先放一遍。' : '手机上、开了"减少动态效果"时不播。'}`, `The DSH conversation background is now “${name.trim() || draft.name}”. It plays subtly behind the conversation: ${when.join(', ') || 'no playback times are enabled; select them on the Pixel Animations page'}. ${shown ? 'Open any conversation to preview it.' : 'It does not play on mobile or when Reduce Motion is enabled.'}`),
     }
   })
 
@@ -400,7 +418,7 @@ export function PixelWorkshop({ id, onClose, files }: { id: string; onClose: () 
   const openInDsh = async () => {
     const r = await herApi.chatSession(id)
     if (!r.ok) return setNote({ kind: 'error', text: r.message })
-    if (window.__herOpenSession === undefined) setNote({ kind: 'ok', text: '在左侧她的工作区里，打开"做像素动画：…"那段对话。' })
+    if (window.__herOpenSession === undefined) setNote({ kind: 'ok', text: t('在左侧她的工作区里，打开"做像素动画：…"那段对话。', 'In her workspace on the left, open the conversation named “Make a pixel animation: …”') })
     else window.__herOpenSession(r.sessionId)
   }
 
@@ -429,12 +447,12 @@ export function PixelWorkshop({ id, onClose, files }: { id: string; onClose: () 
   }
   const start = (
     <div className="her-ws-start">
-      <p>从哪儿开始？<span>图片、视频也可以直接拖进来</span></p>
+      <p>{t('从哪儿开始？', 'Where would you like to start?')}<span>{t('图片、视频也可以直接拖进来', 'You can also drag images or videos here')}</span></p>
       <div className="her-ws-tiles">
-        <button className="main" onClick={() => picturePick.current?.click()}><i>🖼</i><b>用图片</b><small>照片、几张图或动图</small></button>
-        <button className="main" onClick={() => videoPick.current?.click()}><i>🎬</i><b>用视频</b><small>选其中几秒</small></button>
-        <button onClick={roll}><i>🎲</i><b>掷骰子</b><small>随机出一个</small></button>
-        <button onClick={() => sayBox.current?.focus()}><i>💬</i><b>跟 AI 说</b><small>说你想要的画面</small></button>
+        <button className="main" onClick={() => picturePick.current?.click()}><i>🖼</i><b>{t('用图片', 'Use images')}</b><small>{t('照片、几张图或动图', 'A photo, several images, or an animated image')}</small></button>
+        <button className="main" onClick={() => videoPick.current?.click()}><i>🎬</i><b>{t('用视频', 'Use a video')}</b><small>{t('选其中几秒', 'Choose a few seconds')}</small></button>
+        <button onClick={roll}><i>🎲</i><b>{t('掷骰子', 'Roll the dice')}</b><small>{t('随机出一个', 'Create something random')}</small></button>
+        <button onClick={() => sayBox.current?.focus()}><i>💬</i><b>{t('跟 AI 说', 'Tell the AI')}</b><small>{t('说你想要的画面', 'Describe the scene you want')}</small></button>
       </div>
     </div>
   )
@@ -442,13 +460,13 @@ export function PixelWorkshop({ id, onClose, files }: { id: string; onClose: () 
   const top = gifOffer !== undefined ? (
     <div className="her-ws-picture">
       <div className="her-ws-picture-head">
-        <b>这张 GIF 是用 dsh-her 做的{gifOffer.source.name === '' ? '' : `「${gifOffer.source.name}」`}</b>
-        <button className="her-btn small" onClick={() => setGifOffer(undefined)}>不用了</button>
+        <b>{t('这张 GIF 是用 dsh-her 做的', 'This GIF was made with dsh-her')}{gifOffer.source.name === '' ? '' : ` “${gifOffer.source.name}”`}</b>
+        <button className="her-btn small" onClick={() => setGifOffer(undefined)}>{t('不用了', 'Not now')}</button>
       </div>
-      <span className="her-muted">里面带着它的动画文件，可以接着改。文件是别人写的代码，也只在隔离的环境里跑。</span>
+      <span className="her-muted">{t('里面带着它的动画文件，可以接着改。文件是别人写的代码，也只在隔离的环境里跑。', 'It contains its animation file so you can continue editing. The file is code written by someone else and still runs only in an isolated environment.')}</span>
       <span className="her-row" style={{ margin: 0 }}>
-        <button className="her-btn primary" onClick={() => void openGifSource(gifOffer.source)}>打开它的文件接着改</button>
-        <button className="her-btn" onClick={() => { setPictureFiles(gifOffer.files); setGifOffer(undefined) }}>当普通动图转像素</button>
+        <button className="her-btn primary" onClick={() => void openGifSource(gifOffer.source)}>{t('打开它的文件接着改', 'Open its animation file and continue editing')}</button>
+        <button className="her-btn" onClick={() => { setPictureFiles(gifOffer.files); setGifOffer(undefined) }}>{t('当普通动图转像素', 'Convert it as a regular animated image')}</button>
       </span>
     </div>
   ) : pictureFiles !== undefined
@@ -459,9 +477,9 @@ export function PixelWorkshop({ id, onClose, files }: { id: string; onClose: () 
   const size = codeBytes(draft.code)
   // Why the buttons at the bottom cannot be used yet: said, not just greyed out.
   const waiting = pictureFiles !== undefined
-    ? '上面转好的还没放进草稿：先点「放进草稿」，才能保存、当开机动画、当背景、导出。'
-    : gifOffer !== undefined ? '先选上面那张 GIF 怎么用。'
-      : draft.code === '' ? '还没有画面：先用图片、视频、骰子或者跟 AI 说做一个，才能保存、当开机动画、当背景、导出。' : undefined
+    ? t('上面转好的还没放进草稿：先点「放进草稿」，才能保存、当开机动画、当背景、导出。', 'The converted image above has not been added to the draft yet. Click “Add to Draft” before saving, using it as a startup animation or background, or exporting.')
+    : gifOffer !== undefined ? t('先选上面那张 GIF 怎么用。', 'Choose how to use the GIF above first.')
+      : draft.code === '' ? t('还没有画面：先用图片、视频、骰子或者跟 AI 说做一个，才能保存、当开机动画、当背景、导出。', 'There is no scene yet. Use images, video, the dice, or the AI to create one before saving, using it as a startup animation or background, or exporting.') : undefined
 
   return (
     <section
@@ -479,8 +497,8 @@ export function PixelWorkshop({ id, onClose, files }: { id: string; onClose: () 
       }}
     >
       <div className="her-card-head">
-        <h2>像素工坊</h2>
-        <button className="her-btn small" onClick={onClose}>← 返回像素动画</button>
+        <h2>{t('像素工坊', 'Pixel Workshop')}</h2>
+        <button className="her-btn small" onClick={onClose}>{t('← 返回像素动画', '← Back to Pixel Animations')}</button>
       </div>
       <div className="her-ws">
         <div className="her-ws-main">
@@ -488,33 +506,33 @@ export function PixelWorkshop({ id, onClose, files }: { id: string; onClose: () 
           {draft.code !== '' && <div hidden={top !== undefined}><Stage code={draft.code} look={look} round={round} empty={null} /></div>}
           {draft.versions.length > 0 && (
             <>
-              <div className="her-vnav" role="group" aria-label="版本">
-                <button title="上一版" disabled={at <= 0} onClick={() => pickVersion(draft.versions[at - 1]!.n)}>‹</button>
-                <select className="her-select" aria-label="第几版" value={draft.current} onChange={e => pickVersion(Number(e.target.value))}>
+              <div className="her-vnav" role="group" aria-label={t('版本', 'Versions')}>
+                <button title={t('上一版', 'Previous version')} disabled={at <= 0} onClick={() => pickVersion(draft.versions[at - 1]!.n)}>‹</button>
+                <select className="her-select" aria-label={t('第几版', 'Version')} value={draft.current} onChange={e => pickVersion(Number(e.target.value))}>
                   {draft.versions.map(v => <option key={v.n} value={v.n}>v{v.n}　{v.note.slice(0, 40)}</option>)}
                 </select>
-                <button title="下一版" disabled={at >= draft.versions.length - 1} onClick={() => pickVersion(draft.versions[at + 1]!.n)}>›</button>
-                <button title="从头再播一遍" onClick={() => setRound(r => r + 1)}>↻</button>
+                <button title={t('下一版', 'Next version')} disabled={at >= draft.versions.length - 1} onClick={() => pickVersion(draft.versions[at + 1]!.n)}>›</button>
+                <button title={t('从头再播一遍', 'Replay from the beginning')} onClick={() => setRound(r => r + 1)}>↻</button>
               </div>
-              <p className="her-faint">v{draft.current}：{current?.note || '—'}{info === undefined ? '' : ` · ${info.grid[0]} × ${info.grid[1]} · 每秒 ${info.fps} 帧 · ${info.seconds > 0 ? `${info.seconds} 秒一遍` : '一直循环'} · ${sizeText(size)}`}</p>
+              <p className="her-faint">v{draft.current}: {current?.note || '—'}{info === undefined ? '' : ` · ${info.grid[0]} × ${info.grid[1]} · ${t(`每秒 ${info.fps} 帧`, `${info.fps} fps`)} · ${info.seconds > 0 ? t(`${info.seconds} 秒一遍`, `${info.seconds} seconds per run`) : t('一直循环', 'Loops continuously')} · ${sizeText(size)}`}</p>
             </>
           )}
           {pic !== undefined && (
             <div className="her-ws-move">
-              <b>动起来</b>
-              <span className="her-seg wrap" role="group" aria-label="动起来">
-                {MOTIONS.map(m => <button key={m.id} title={m.about} className={pic.motion === m.id ? 'on' : ''} onClick={() => move(m.id)}>{m.name}</button>)}
+              <b>{t('动起来', 'Animate')}</b>
+              <span className="her-seg wrap" role="group" aria-label={t('动起来', 'Animate')}>
+                {MOTIONS.map(m => <button key={m.id} title={t(MOTION_TEXT[m.id].about[0], MOTION_TEXT[m.id].about[1])} className={pic.motion === m.id ? 'on' : ''} onClick={() => move(m.id)}>{t(MOTION_TEXT[m.id].name[0], MOTION_TEXT[m.id].name[1])}</button>)}
               </span>
               {pic.picture.frames.length > 1 && (
                 <span className="her-row" style={{ margin: 0 }}>
-                  <span className="her-muted">{pic.picture.frames.length} 帧，每帧 {pic.picture.each ?? 0.1} 秒</span>
-                  <span className="her-seg" role="group" aria-label="换帧快慢">
-                    <button onClick={() => move(pic.motion ?? 'still', Math.min(2, Math.round((pic.picture.each ?? 0.1) * 1.4 * 1000) / 1000))}>慢一点</button>
-                    <button onClick={() => move(pic.motion ?? 'still', Math.max(0.03, Math.round((pic.picture.each ?? 0.1) / 1.4 * 1000) / 1000))}>快一点</button>
+                  <span className="her-muted">{t(`${pic.picture.frames.length} 帧，每帧 ${pic.picture.each ?? 0.1} 秒`, `${pic.picture.frames.length} frames, ${pic.picture.each ?? 0.1} seconds each`)}</span>
+                  <span className="her-seg" role="group" aria-label={t('换帧快慢', 'Frame speed')}>
+                    <button onClick={() => move(pic.motion ?? 'still', Math.min(2, Math.round((pic.picture.each ?? 0.1) * 1.4 * 1000) / 1000))}>{t('慢一点', 'Slower')}</button>
+                    <button onClick={() => move(pic.motion ?? 'still', Math.max(0.03, Math.round((pic.picture.each ?? 0.1) / 1.4 * 1000) / 1000))}>{t('快一点', 'Faster')}</button>
                   </span>
                 </span>
               )}
-              {pic.changed && <span className="her-faint">这一版 AI 改过：换动作会从原图重新做，AI 改的地方要再跟它说一次（也可以用 ‹ 回到这一版）。</span>}
+              {pic.changed && <span className="her-faint">{t('这一版 AI 改过：换动作会从原图重新做，AI 改的地方要再跟它说一次（也可以用 ‹ 回到这一版）。', 'The AI changed this version. Choosing a motion rebuilds it from the original image, so repeat any AI edits you still want (or use ‹ to return to this version).')}</span>}
             </div>
           )}
           {problems !== undefined && <ul className="her-warnlist">{problems.map(p => <li key={p}>{p}</li>)}</ul>}
@@ -522,18 +540,18 @@ export function PixelWorkshop({ id, onClose, files }: { id: string; onClose: () 
 
         <div className="her-ws-chat">
           <div className="her-ws-chat-head">
-            <b>和 AI 一起做</b>
-            {chat?.sessionId !== undefined && <button className="her-btn small" onClick={() => void openInDsh()}>在 dsh 里看这段对话</button>}
+            <b>{t('和 AI 一起做', 'Create with AI')}</b>
+            {chat?.sessionId !== undefined && <button className="her-btn small" onClick={() => void openInDsh()}>{t('在 dsh 里看这段对话', 'View this conversation in DSH')}</button>}
           </div>
           <div className="her-ws-msgs" ref={msgs}>
             {(chat?.items.length ?? 0) === 0 && (
               <div className="her-ws-hello">
-                <p>说你想要什么画面，AI 写好代码，在左边播给你看。哪里不好看，接着说，直到满意。</p>
-                <div className="her-ws-ideas">{IDEAS.map(idea => <button key={idea} disabled={thinking} onClick={() => void say(idea)}>{idea}</button>)}</div>
+                <p>{t('说你想要什么画面，AI 写好代码，在左边播给你看。哪里不好看，接着说，直到满意。', 'Describe the scene you want. The AI writes the code and previews it on the left. Keep giving feedback until you are happy with it.')}</p>
+                <div className="her-ws-ideas">{IDEAS.map(([zh, en]) => { const idea = t(zh, en); return <button key={zh} disabled={thinking} onClick={() => void say(idea)}>{idea}</button> })}</div>
               </div>
             )}
             {chat?.items.map((m, i) => <div key={i} className={`her-msg ${m.who}${m.ok === false ? ' bad' : ''}`}>{m.text}</div>)}
-            {thinking && <div className="her-msg note">AI 正在做……{thinkingSince.current === undefined ? '' : `${Math.round((Date.now() - thinkingSince.current) / 1000)} 秒`}</div>}
+            {thinking && <div className="her-msg note">{t('AI 正在做……', 'AI is working…')}{thinkingSince.current === undefined ? '' : t(`${Math.round((Date.now() - thinkingSince.current) / 1000)} 秒`, `${Math.round((Date.now() - thinkingSince.current) / 1000)}s`)}</div>}
           </div>
           <div className="her-ws-say">
             <textarea
@@ -541,7 +559,7 @@ export function PixelWorkshop({ id, onClose, files }: { id: string; onClose: () 
               className="her-textarea"
               rows={2}
               value={input}
-              placeholder={draft.code === '' ? '比如：一只小鲸鱼从左边游到右边，吐泡泡' : '哪里不好看？比如：泡泡多一点，游得慢一点'}
+              placeholder={draft.code === '' ? t('比如：一只小鲸鱼从左边游到右边，吐泡泡', 'For example: a little whale swims from left to right, blowing bubbles') : t('哪里不好看？比如：泡泡多一点，游得慢一点', 'What should change? For example: more bubbles and slower swimming')}
               onChange={e => setInput(e.target.value)}
               onKeyDown={e => {
                 if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -551,76 +569,75 @@ export function PixelWorkshop({ id, onClose, files }: { id: string; onClose: () 
               }}
             />
             {chat?.busy === true
-              ? <button className="her-btn small" onClick={() => void herApi.chatStop(id).then(r => { if (r.ok) setChat(r.chat) })}>停</button>
-              : <button className="her-btn small primary" disabled={sending || input.trim() === ''} onClick={() => void say(input)}>{sending ? '…' : '发送'}</button>}
+              ? <button className="her-btn small" onClick={() => void herApi.chatStop(id).then(r => { if (r.ok) setChat(r.chat) })}>{t('停', 'Stop')}</button>
+              : <button className="her-btn small primary" disabled={sending || input.trim() === ''} onClick={() => void say(input)}>{sending ? '…' : t('发送', 'Send')}</button>}
           </div>
           {size > PIXEL_SIZES.aiHeavy && (
             <p className="her-ws-heavy">
-              这一版约 {sizeText(size)}。{size > PIXEL_SIZES.aiTooBig ? 'AI 改不了这么大的文件' : 'AI 改起来会又贵又慢'}：它要先读完整个文件，改完再整个写回来；100 多 KB 的文件光读就要几万个 token，写回来超过了模型一次能写的长度。换动作用左边的「动起来」，不经过 AI；想让 AI 改，把格子调矮、帧数调少再转一次。
+              {t(`这一版约 ${sizeText(size)}。${size > PIXEL_SIZES.aiTooBig ? 'AI 改不了这么大的文件' : 'AI 改起来会又贵又慢'}：它要先读完整个文件，改完再整个写回来；100 多 KB 的文件光读就要几万个 token，写回来超过了模型一次能写的长度。换动作用左边的「动起来」，不经过 AI；想让 AI 改，把格子调矮、帧数调少再转一次。`, `This version is about ${sizeText(size)}. ${size > PIXEL_SIZES.aiTooBig ? 'The AI cannot edit a file this large' : 'AI editing will be expensive and slow'}: it must read the entire file and write the whole file back. A file over 100 KB takes tens of thousands of tokens just to read, and writing it back exceeds the model’s single-response limit. Use Animate on the left to change motion without AI. For AI editing, use a smaller grid and fewer frames, then convert again.`)}
             </p>
           )}
-          <p className="her-faint">用的是你在 dsh 里选的模型。AI 交来的代码先在隔离的环境里试跑，通过了才存成新的一版。</p>
+          <p className="her-faint">{t('用的是你在 dsh 里选的模型。AI 交来的代码先在隔离的环境里试跑，通过了才存成新的一版。', 'This uses the model you selected in DSH. AI-generated code is tested in an isolated environment first and is saved as a new version only if it passes.')}</p>
         </div>
 
         <div className="her-ws-side">
           <div className="her-ws-dice">
-            <button className={`her-die${die.rolling ? ' rolling' : ''}`} onClick={roll} disabled={die.rolling} aria-label="掷骰子">{die.face}</button>
+            <button className={`her-die${die.rolling ? ' rolling' : ''}`} onClick={roll} disabled={die.rolling} aria-label={t('掷骰子', 'Roll the dice')}>{die.face}</button>
             <div>
-              <b>掷骰子</b>
-              <span className="her-muted">{die.said ?? '六个面，六个方向，每次都不一样。'}</span>
+              <b>{t('掷骰子', 'Roll the dice')}</b>
+              <span className="her-muted">{die.said ?? t('六个面，六个方向，每次都不一样。', 'Six faces and six directions, with something different every time.')}</span>
             </div>
             <span className="her-row" style={{ margin: 0, marginLeft: 'auto', flex: 'none' }}>
-              <button className="her-btn small" onClick={() => picturePick.current?.click()}>🖼 用图片</button>
-              <button className="her-btn small" onClick={() => videoPick.current?.click()}>🎬 用视频</button>
+              <button className="her-btn small" onClick={() => picturePick.current?.click()}>{t('🖼 用图片', '🖼 Use images')}</button>
+              <button className="her-btn small" onClick={() => videoPick.current?.click()}>{t('🎬 用视频', '🎬 Use video')}</button>
             </span>
             <input ref={picturePick} type="file" multiple accept={PICTURE_ACCEPT} hidden onChange={e => { const list = [...(e.target.files ?? [])]; e.target.value = ''; void pickFiles(list) }} />
             <input ref={videoPick} type="file" accept={VIDEO_ACCEPT} hidden onChange={e => { const list = [...(e.target.files ?? [])]; e.target.value = ''; void pickFiles(list) }} />
           </div>
 
           <div className="her-ws-set">
-            <b>画法</b>
-            <span className="her-seg" role="group" aria-label="画法">
-              {PIXEL_STYLES.map(style => <button key={style} className={look.style === style ? 'on' : ''} disabled={!mono} onClick={() => changeLook({ style })}>{STYLE_NAME[style]}</button>)}
+            <b>{t('画法', 'Style')}</b>
+            <span className="her-seg" role="group" aria-label={t('画法', 'Style')}>
+              {PIXEL_STYLES.map(style => <button key={style} className={look.style === style ? 'on' : ''} disabled={!mono} onClick={() => changeLook({ style })}>{style === 'blocks' ? t('方块', 'Blocks') : style === 'dots' ? t('圆点', 'Dots') : t('代码字', 'Code')}</button>)}
             </span>
           </div>
           <div className="her-ws-set">
-            <b>颜色</b>
-            {mono ? <ColorWheel value={look.color} onPick={color => changeLook({ color })} /> : <span className="her-muted">这是彩色动画，颜色在画面里；想换颜色，跟 AI 说。</span>}
+            <b>{t('颜色', 'Color')}</b>
+            {mono ? <ColorWheel value={look.color} onPick={color => changeLook({ color })} /> : <span className="her-muted">{t('这是彩色动画，颜色在画面里；想换颜色，跟 AI 说。', 'This is a color animation and its colors are in the scene. Ask the AI to change them.')}</span>}
           </div>
           <details className="her-more her-ws-fold">
-            <summary>更多设置：格子、时长、快慢、大小</summary>
+            <summary>{t('更多设置：格子、时长、快慢、大小', 'More settings: grid, duration, speed, and size')}</summary>
           <div className="her-ws-set">
-            <b>格子</b>
-            <span className="her-seg wrap" role="group" aria-label="格子">
-              {WORKSHOP_GRIDS.map(g => <button key={g.label} disabled={draft.code === ''} className={grid?.[0] === g.grid[0] && grid[1] === g.grid[1] ? 'on' : ''} title={`${g.grid[0]} × ${g.grid[1]}`} onClick={() => changeInfo({ grid: g.grid })}>{g.label}</button>)}
-            </span>
+            <b>{t('格子', 'Grid')}</b>
+            <span className="her-seg wrap" role="group" aria-label={t('格子', 'Grid')}>
+              {WORKSHOP_GRIDS.map(g => <button key={g.label} disabled={draft.code === ''} className={grid?.[0] === g.grid[0] && grid[1] === g.grid[1] ? 'on' : ''} title={`${g.grid[0]} × ${g.grid[1]}`} onClick={() => changeInfo({ grid: g.grid })}>{g.label === '粗' ? t('粗', 'Coarse') : g.label === '中' ? t('中', 'Medium') : g.label === '默认' ? t('默认', 'Default') : g.label === '细' ? t('细', 'Fine') : g.label === '很细' ? t('很细', 'Finer') : t('最细', 'Finest')}</button>)}</span>
           </div>
           <div className="her-ws-set">
-            <b>时长</b>
+            <b>{t('时长', 'Duration')}</b>
             <span className="her-row" style={{ margin: 0 }}>
-              <span className="her-seg" role="group" aria-label="时长">
-                <button disabled={draft.code === ''} className={info?.seconds === 0 ? 'on' : ''} onClick={() => changeInfo({ seconds: 0 })}>一直循环</button>
-                <button disabled={draft.code === ''} className={info !== undefined && info.seconds > 0 ? 'on' : ''} onClick={() => changeInfo({ seconds: info !== undefined && info.seconds > 0 ? info.seconds : 5 })}>播一遍</button>
+              <span className="her-seg" role="group" aria-label={t('时长', 'Duration')}>
+                <button disabled={draft.code === ''} className={info?.seconds === 0 ? 'on' : ''} onClick={() => changeInfo({ seconds: 0 })}>{t('一直循环', 'Loop continuously')}</button>
+                <button disabled={draft.code === ''} className={info !== undefined && info.seconds > 0 ? 'on' : ''} onClick={() => changeInfo({ seconds: info !== undefined && info.seconds > 0 ? info.seconds : 5 })}>{t('播一遍', 'Play once')}</button>
               </span>
               {info !== undefined && info.seconds > 0 && (
-                <span className="her-seg" role="group" aria-label="几秒">
-                  {[2, 3, 5, 8].map(sec => <button key={sec} className={info.seconds === sec ? 'on' : ''} onClick={() => changeInfo({ seconds: sec })}>{sec} 秒</button>)}
+                <span className="her-seg" role="group" aria-label={t('几秒', 'Seconds')}>
+                  {[2, 3, 5, 8].map(sec => <button key={sec} className={info.seconds === sec ? 'on' : ''} onClick={() => changeInfo({ seconds: sec })}>{t(`${sec} 秒`, `${sec}s`)}</button>)}
                 </span>
               )}
             </span>
           </div>
           <div className="her-ws-set">
-            <b>每秒几帧</b>
-            <span className="her-seg" role="group" aria-label="每秒几帧">
+            <b>{t('每秒几帧', 'Frames per second')}</b>
+            <span className="her-seg" role="group" aria-label={t('每秒几帧', 'Frames per second')}>
               {WORKSHOP_FPS.map(fps => <button key={fps} disabled={draft.code === ''} className={info?.fps === fps ? 'on' : ''} onClick={() => changeInfo({ fps })}>{fps}</button>)}
             </span>
           </div>
           <div className="her-ws-set">
-            <b>大小</b>
+            <b>{t('大小', 'Size')}</b>
             <span className="her-row" style={{ margin: 0, flexWrap: 'nowrap' }}>
-              <span className="her-seg" role="group" aria-label="大小">
-                <button className={look.fit === 'contain' ? 'on' : ''} onClick={() => changeLook({ fit: 'contain' })}>放中间</button>
-                <button className={look.fit === 'cover' ? 'on' : ''} onClick={() => changeLook({ fit: 'cover' })}>铺满</button>
+              <span className="her-seg" role="group" aria-label={t('大小', 'Size')}>
+                <button className={look.fit === 'contain' ? 'on' : ''} onClick={() => changeLook({ fit: 'contain' })}>{t('放中间', 'Contain')}</button>
+                <button className={look.fit === 'cover' ? 'on' : ''} onClick={() => changeLook({ fit: 'cover' })}>{t('铺满', 'Cover')}</button>
               </span>
               {look.fit === 'contain' && <span className="her-range"><input type="range" min={30} max={100} value={Math.round(look.size * 100)} onChange={e => changeLook({ size: Number(e.target.value) / 100 })} /><i>{Math.round(look.size * 100)}%</i></span>}
             </span>
@@ -631,18 +648,18 @@ export function PixelWorkshop({ id, onClose, files }: { id: string; onClose: () 
 
       {exporting && draft.code !== '' && <PixelExport code={draft.code} name={name.trim() || draft.name} look={look} onClose={() => setExporting(false)} />}
       <div className="her-ws-foot">
-        <input className="her-input" aria-label="名字" value={name} maxLength={40} onChange={e => setName(e.target.value)} onBlur={e => rename(e.target.value)} />
-        <button className="her-btn primary" disabled={busy || waiting !== undefined} title={waiting ?? '存进像素动画列表；以后再存就是更新它'} onClick={() => void saveAnd()}>{busy ? '正在试跑…' : draft.saved === undefined ? '💾 保存' : '💾 保存（更新）'}</button>
-        <button className="her-btn" disabled={busy || waiting !== undefined} title={waiting} onClick={() => void useAsIntro()}>当开机动画</button>
-        <button className="her-btn" disabled={busy || waiting !== undefined} title={waiting} onClick={() => void useAsBackground()}>当 dsh 对话背景</button>
-        <button className={`her-btn wechat${exporting ? ' on' : ''}`} disabled={waiting !== undefined} title={waiting ?? '导出成 GIF：加到微信表情、发给朋友'} onClick={() => setExporting(x => !x)}>📤 导出 GIF · 微信表情</button>
+        <input className="her-input" aria-label={t('名字', 'Name')} value={name} maxLength={40} onChange={e => setName(e.target.value)} onBlur={e => rename(e.target.value)} />
+        <button className="her-btn primary" disabled={busy || waiting !== undefined} title={waiting ?? t('存进像素动画列表；以后再存就是更新它', 'Save to the pixel animation list; saving again updates it')} onClick={() => void saveAnd()}>{busy ? t('正在试跑…', 'Testing…') : draft.saved === undefined ? t('💾 保存', '💾 Save') : t('💾 保存（更新）', '💾 Save (update)')}</button>
+        <button className="her-btn" disabled={busy || waiting !== undefined} title={waiting} onClick={() => void useAsIntro()}>{t('当开机动画', 'Use as startup animation')}</button>
+        <button className="her-btn" disabled={busy || waiting !== undefined} title={waiting} onClick={() => void useAsBackground()}>{t('当 dsh 对话背景', 'Use as DSH conversation background')}</button>
+        <button className={`her-btn wechat${exporting ? ' on' : ''}`} disabled={waiting !== undefined} title={waiting ?? t('导出成 GIF：加到微信表情、发给朋友', 'Export as a GIF for WeChat stickers or sharing')} onClick={() => setExporting(x => !x)}>{t('📤 导出 GIF · 微信表情', '📤 Export GIF · WeChat sticker')}</button>
         <details className="her-ws-menu">
-          <summary className="her-btn">更多</summary>
+          <summary className="her-btn">{t('更多', 'More')}</summary>
           <div>
-            <button className="her-btn small" disabled={draft.code === ''} onClick={exportJs}>导出 .js</button>
+            <button className="her-btn small" disabled={draft.code === ''} onClick={exportJs}>{t('导出 .js', 'Export .js')}</button>
             <button className="her-btn small" onClick={() => {
-              if (window.confirm('扔掉这个草稿？它的所有版本会放进 pixel-drafts/.removed，不会直接删掉；已经存进像素动画的不受影响。')) void herApi.draftRemove(id).then(onClose)
-            }}>扔掉草稿</button>
+              if (window.confirm(t('扔掉这个草稿？它的所有版本会放进 pixel-drafts/.removed，不会直接删掉；已经存进像素动画的不受影响。', 'Discard this draft? All its versions will move to pixel-drafts/.removed instead of being permanently deleted. Saved pixel animations are unaffected.'))) void herApi.draftRemove(id).then(onClose)
+            }}>{t('扔掉草稿', 'Discard draft')}</button>
           </div>
         </details>
       </div>
@@ -650,10 +667,10 @@ export function PixelWorkshop({ id, onClose, files }: { id: string; onClose: () 
       {note !== undefined && (
         <p className={note.kind === 'ok' ? 'her-ok' : 'her-danger'}>
           {note.text}
-          {note.chat === true && window.__herOpenSession !== undefined && <> <button className="her-btn small" onClick={() => void openInDsh()}>去对话里看看</button></>}
+          {note.chat === true && window.__herOpenSession !== undefined && <> <button className="her-btn small" onClick={() => void openInDsh()}>{t('去对话里看看', 'Open the conversation')}</button></>}
         </p>
       )}
-      <p className="her-faint">草稿会自己存着，每一次改动都是新的一版，用 ‹ › 回到任意一版。</p>
+      <p className="her-faint">{t('草稿会自己存着，每一次改动都是新的一版，用 ‹ › 回到任意一版。', 'Drafts are saved automatically. Every change creates a new version; use ‹ › to return to any version.')}</p>
     </section>
   )
 }

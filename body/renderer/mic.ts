@@ -20,7 +20,8 @@ export interface MicEvents {
   /** Listening started or stopped (for the indicator). */
   listening(on: boolean): void
   speechStart(): void
-  utterance(samples: Float32Array): void
+  /** `ambient`: overheard while always listening, not asked for. */
+  utterance(samples: Float32Array, ambient: boolean): void
   /** Speech started but was too short; or a "once" listen heard nothing. */
   nothing(): void
 }
@@ -34,6 +35,8 @@ export class Mic {
   private held: Float32Array[] = []
   private beforeHold: 'off' | 'always' = 'off'
   private onceTimer: number | undefined
+  /** The talk shortcut was pressed while always listening: what is said until then was asked for. */
+  private askedUntil = 0
   paused = false
   private readonly vad: EnergyVad
   private readonly events: MicEvents
@@ -46,7 +49,8 @@ export class Mic {
         this.events.speechStart()
       },
       utterance: samples => {
-        this.events.utterance(samples)
+        this.events.utterance(samples, this.mode === 'always' && Date.now() > this.askedUntil)
+        this.askedUntil = 0
         if (this.mode === 'once') this.close()
       },
       dropped: () => {
@@ -61,7 +65,10 @@ export class Mic {
   }
 
   async listenOnce(): Promise<void> {
-    if (this.mode === 'always') return
+    if (this.mode === 'always') {
+      this.askedUntil = Date.now() + ONCE_TIMEOUT_MS
+      return
+    }
     await this.open('once')
     window.clearTimeout(this.onceTimer)
     this.onceTimer = window.setTimeout(() => {
@@ -96,7 +103,7 @@ export class Mic {
       this.mode = 'always'
       this.vad.reset()
     } else this.close()
-    if (total / SAMPLE_RATE >= MIN_HOLD_S) this.events.utterance(samples)
+    if (total / SAMPLE_RATE >= MIN_HOLD_S) this.events.utterance(samples, false)
     else this.events.nothing()
   }
 

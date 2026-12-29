@@ -24,7 +24,7 @@ export interface HerBridge {
   /** Any other message to the brain (main fills in the character id); false when not connected. */
   send(message: BodyMessage): Promise<boolean>
   /** What you said, as 16-bit mono PCM at 16 kHz; false when not connected. */
-  utterance(uttId: string, pcm: ArrayBuffer, durationMs: number): Promise<boolean>
+  utterance(uttId: string, pcm: ArrayBuffer, durationMs: number, ambient: boolean): Promise<boolean>
   /** The input box is open: take the mouse and keyboard focus (or give them back). */
   interactive(on: boolean): void
   onBrain(listener: (message: BrainMessage, audio?: Uint8Array) => void): void

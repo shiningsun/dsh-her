@@ -6,6 +6,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { desktopOffered, herApi, remotePage, type StateView } from './api.ts'
+import { useT } from './i18n.tsx'
 import type { Apply } from './parts.tsx'
 
 const frame = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
@@ -39,6 +40,7 @@ export function chatBackgroundOn(state: StateView): boolean {
  * and it is gone. "dsh中" is shown when on, also beside a desktop body.
  */
 export function PlacesRow({ state, apply }: { state: StateView; apply: Apply }) {
+  const t = useT()
   const p = state.places
   const body = state.body
   const offered = desktopOffered(body)
@@ -49,11 +51,11 @@ export function PlacesRow({ state, apply }: { state: StateView; apply: Apply }) 
   })
   const webOn = chatBackgroundOn(state)
   const tiles: Array<{ key: PlaceKey; label: string; on: boolean; disabled: boolean; note?: string; change: (on: boolean) => Partial<StateView['places']> }> = [
-    { key: 'wallpaper', label: '壁纸里', on: offered && p.wallpaper, disabled: !offered, change: on => ({ wallpaper: on }) },
-    { key: 'overlay', label: '桌面上', on: offered && p.overlay, disabled: !offered, change: on => ({ overlay: on }) },
-    { key: 'web', label: '在 dsh 中', on: webOn, disabled: false, change: on => ({ web: on }) },
-    { key: 'avatar', label: 'dsh对话框上', on: p.avatar, disabled: false, change: on => ({ avatar: on }) },
-    { key: 'tray', label: state.platform === 'win32' ? '托盘图标' : '菜单栏图标', on: offered && p.tray, disabled: !offered, change: on => ({ tray: on }) },
+    { key: 'wallpaper', label: t('壁纸里', 'In wallpaper'), on: offered && p.wallpaper, disabled: !offered, change: on => ({ wallpaper: on }) },
+    { key: 'overlay', label: t('桌面上', 'On desktop'), on: offered && p.overlay, disabled: !offered, change: on => ({ overlay: on }) },
+    { key: 'web', label: t('在 dsh 中', 'In dsh'), on: webOn, disabled: false, change: on => ({ web: on }) },
+    { key: 'avatar', label: t('dsh对话框上', 'On dsh chat box'), on: p.avatar, disabled: false, change: on => ({ avatar: on }) },
+    { key: 'tray', label: state.platform === 'win32' ? t('托盘图标', 'Tray icon') : t('菜单栏图标', 'Menu bar icon'), on: offered && p.tray, disabled: !offered, change: on => ({ tray: on }) },
   ]
   const waiting = offered && !body.connected
   // Her size: seen on the slider at once, sent once the hand stops (a new size means a new window on the desktop).
@@ -70,55 +72,56 @@ export function PlacesRow({ state, apply }: { state: StateView; apply: Apply }) 
   }
   return (
     <section className="her-card her-places">
-      <div className="her-places-row" role="group" aria-label="她出现在哪儿">
-        {tiles.map(t => (
-          <label key={t.key} className={`her-place-tile${t.on ? ' on' : ''}${t.disabled ? ' disabled' : ''}`} title={t.disabled ? '这台设备上没有桌面程序' : undefined}>
-            <Picture name={t.key} />
-            <span>{t.label}</span>
-            <input type="checkbox" aria-label={t.label} checked={t.on} disabled={t.disabled || state.off} onChange={e => set(t.change(e.target.checked))} />
+      <div className="her-places-row" role="group" aria-label={t('她出现在哪儿', 'Where she appears')}>
+        {tiles.map(tile => (
+          <label key={tile.key} className={`her-place-tile${tile.on ? ' on' : ''}${tile.disabled ? ' disabled' : ''}`} title={tile.disabled ? t('这台设备上没有桌面程序', 'No desktop app on this device') : undefined}>
+            <Picture name={tile.key} />
+            <span>{tile.label}</span>
+            <input type="checkbox" aria-label={tile.label} checked={tile.on} disabled={tile.disabled || state.off} onChange={e => set(tile.change(e.target.checked))} />
           </label>
         ))}
       </div>
       {!state.off && offered && p.wallpaper && body.wallpaperFailed && (
         <p className="her-warn" role="status">
-          Windows 没能把壁纸放到桌面图标后面。
-          <button className="her-btn link" type="button" onClick={() => set({ wallpaper: true })}>重试</button>
+          {t('Windows 没能把壁纸放到桌面图标后面。', 'Windows could not put the wallpaper behind the desktop icons.')}
+          <button className="her-btn link" type="button" onClick={() => set({ wallpaper: true })}>{t('重试', 'Retry')}</button>
         </p>
       )}
       {(webOn || (offered && p.wallpaper)) && !body.web.canBackground
-        ? <p className="her-warn">还没有壁纸场景。请在「设计图 → 壁纸 → 平时」添加图片或视频。</p>
-        : <p className="her-muted">{offered && '「壁纸里」把场景铺在桌面图标后面。'}「在 dsh 中」只设置对话背景，「dsh对话框上」只控制小头像。</p>}
-      {webOn && body.web.canBackground && <details className="her-more"><summary>调整对话背景的遮罩和朦胧</summary><VeilSliders state={state} apply={apply} /></details>}
+        ? <p className="her-warn">{t('还没有壁纸场景。请在「设计图 → 壁纸 → 平时」添加图片或视频。', 'No wallpaper scene yet. Add a picture or video under "Design → Wallpaper → Everyday".')}</p>
+        : <p className="her-muted">{offered && t('「壁纸里」把场景铺在桌面图标后面。', '"In wallpaper" lays the scene behind the desktop icons.')}{t('「在 dsh 中」只设置对话背景，「dsh对话框上」只控制小头像。', '"In dsh" only sets the chat background; "On dsh chat box" only controls the small avatar.')}</p>}
+      {webOn && body.web.canBackground && <details className="her-more"><summary>{t('调整对话背景的遮罩和朦胧', 'Adjust the chat background dim and blur')}</summary><VeilSliders state={state} apply={apply} /></details>}
       <div className="her-setrow her-places-size">
-        <div><b>桌宠大小</b><span>只调整浮动的桌宠，壁纸和对话背景始终铺满。</span></div>
+        <div><b>{t('桌宠大小', 'Pet size')}</b><span>{t('只调整浮动的桌宠，壁纸和对话背景始终铺满。', 'Only resizes the floating pet; the wallpaper and chat background always fill their space.')}</span></div>
         <span className="her-range">
-          <input type="range" min={50} max={160} step={10} value={Math.round(scale * 100)} aria-label="她的大小" disabled={state.off} onChange={e => resize(Number(e.target.value) / 100)} />
+          <input type="range" min={50} max={160} step={10} value={Math.round(scale * 100)} aria-label={t('桌宠大小', 'Pet size')} disabled={state.off} onChange={e => resize(Number(e.target.value) / 100)} />
           <i>{Math.round(scale * 100)}%</i>
         </span>
       </div>
-      {state.off && <p className="her-faint">她关着：右上角打开后，这几个开关才起作用。</p>}
-      {!state.off && !offered && <p className="her-faint">这台设备上没有桌面程序：壁纸里、桌面上、菜单栏图标用不了。</p>}
-      {!state.off && waiting && <p className="her-faint">桌面程序还没连上：壁纸里、桌面上、菜单栏图标在它连上后生效。</p>}
-      {!state.off && offered && !p.wallpaper && !p.overlay && <p className="her-warn">桌面上两处都关了：桌面上看不到她，但她还在听、还会出声，快捷键也能叫出对话小条。</p>}
+      {state.off && <p className="her-faint">{t('她关着：右上角打开后，这几个开关才起作用。', 'She is off: turn her on in the upper-right corner before these switches take effect.')}</p>}
+      {!state.off && !offered && <p className="her-faint">{t('这台设备上没有桌面程序：壁纸里、桌面上、菜单栏图标用不了。', 'No desktop app on this device: wallpaper, desktop, and menu bar icon are unavailable.')}</p>}
+      {!state.off && waiting && <p className="her-faint">{t('桌面程序还没连上：壁纸里、桌面上、菜单栏图标在它连上后生效。', 'The desktop app is not connected yet: wallpaper, desktop, and menu bar icon will take effect once it connects.')}</p>}
+      {!state.off && offered && !p.wallpaper && !p.overlay && <p className="her-warn">{t('桌面上两处都关了：桌面上看不到她，但她还在听、还会出声，快捷键也能叫出对话小条。', 'Both desktop locations are off: you cannot see her on the desktop, but she can still listen and speak, and the shortcut can still open the chat bar.')}</p>}
     </section>
   )
 }
 
 /** As a background in the page: how clear the page reads over her. Seen at once; the same for every browser. */
 export function VeilSliders({ state, apply }: { state: StateView; apply: Apply }) {
+  const t = useT()
   const veil = state.body.web.veil
   const set = (change: { dim?: number; blur?: number }) => void apply(herApi.webVeil(change)).then(() => window.__herFloat?.refresh())
   return (
     <>
       <div className="her-setrow">
-        <div><b>遮罩</b><span>越大，页面自己的底色盖得越多，字越清楚；越小，她越亮。</span></div>
-        <span className="her-range"><input type="range" min={0} max={95} step={5} value={veil.dim} aria-label="遮罩" onChange={e => set({ dim: Number(e.target.value) })} /><i>{veil.dim}%</i></span>
+        <div><b>{t('遮罩', 'Dim')}</b><span>{t('越大，页面自己的底色盖得越多，字越清楚；越小，她越亮。', 'Higher values cover more of the page with its own background color, making text clearer; lower values make her brighter.')}</span></div>
+        <span className="her-range"><input type="range" min={0} max={95} step={5} value={veil.dim} aria-label={t('遮罩', 'Dim')} onChange={e => set({ dim: Number(e.target.value) })} /><i>{veil.dim}%</i></span>
       </div>
       <div className="her-setrow">
-        <div><b>朦胧</b><span>把她虚化一点，像隔着毛玻璃，打字时不抢眼。</span></div>
-        <span className="her-range"><input type="range" min={0} max={30} step={2} value={veil.blur} aria-label="朦胧" onChange={e => set({ blur: Number(e.target.value) })} /><i>{veil.blur === 0 ? '不虚化' : `${veil.blur}px`}</i></span>
+        <div><b>{t('朦胧', 'Blur')}</b><span>{t('把她虚化一点，像隔着毛玻璃，打字时不抢眼。', 'Soften her as if seen through frosted glass, so she is less distracting while you type.')}</span></div>
+        <span className="her-range"><input type="range" min={0} max={30} step={2} value={veil.blur} aria-label={t('朦胧', 'Blur')} onChange={e => set({ blur: Number(e.target.value) })} /><i>{veil.blur === 0 ? t('不虚化', 'No blur') : `${veil.blur}px`}</i></span>
       </div>
-      <p className="her-faint">在页面上也能调：点对话框上的她 → 小条右下角的 ⋯。</p>
+      <p className="her-faint">{t('在页面上也能调：点对话框上的她 → 小条右下角的 ⋯。', 'You can also adjust these on the page: click her on the chat box → ⋯ in the lower-right corner of the bar.')}</p>
     </>
   )
 }

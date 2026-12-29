@@ -1,10 +1,10 @@
-# 在 VPS 上用 dsh-her（没有桌面）
+# Using dsh-her on a VPS (No Desktop)
 
-VPS 上她住在 dsh 的网页里：大脑在 VPS 上，你用任何设备（电脑、手机）打开这个网页，她就在页面上，声音也从这台设备出来。桌面程序（"身体"）不用装，「她」页面也不会让你装。
+On a VPS, she lives in dsh's web page: her brain runs on the VPS, and you can open that page on any device (computer or phone). She appears on the page, and her voice plays through that device. You do not need to install the desktop application (the "body"), and the "Her" page will not ask you to install it.
 
-只要是从别的设备打开网页，即使 dsh 跑在 Windows 或 Mac 上，也是这样。
+The same applies whenever you open the page from another device, even if dsh is running on Windows or Mac.
 
-## 1. 装
+## 1. Install
 
 ```bash
 npm i -g pnpm @deepseek-ai/dsh@latest
@@ -14,35 +14,35 @@ npm i -g pnpm @deepseek-ai/dsh@latest
 dsh plugin --profile web add dsh-her
 ```
 
-`@latest` 不能省：dsh 现在只发预发布版，只写包名时 npm 会说找不到。需要 Node.js 22.18 或更新；dsh 用 pnpm 安装插件，所以要一起装上。这个 profile 要带 dsh 的网页界面（`@deepseek-ai/dsh-web-app`，`web` profile 默认带）。
+Do not omit `@latest`: dsh currently publishes only prereleases, and npm reports that the package cannot be found if you specify only the package name. Node.js 22.18 or newer is required. dsh uses pnpm to install plugins, so install pnpm as well. This profile must include the dsh web interface (`@deepseek-ai/dsh-web-app`, which the `web` profile includes by default).
 
-## 2. 打开网页：三种办法
+## 2. Open the Web Page: Three Options
 
-**A. SSH 隧道（最简单，推荐先用这个）。** dsh 只听本机，不用开端口、不用证书，麦克风也能用（浏览器把 localhost 当安全地址）。
+**A. SSH tunnel (the simplest option; recommended to start with).** dsh listens only on the local machine, so you do not need to open a port or configure certificates. The microphone also works because browsers treat localhost as a secure address.
 
-在 VPS 上：
+On the VPS:
 
 ```bash
 dsh --profile web --no-open --port 3000
 ```
 
-在你自己的电脑上：
+On your own computer:
 
 ```bash
 ssh -L 3000:127.0.0.1:3000 你的VPS
 ```
 
-然后用 dsh 打印出来的带 token 的地址，在自己电脑的浏览器里打开。
+Then open the token-bearing address printed by dsh in your own computer's browser.
 
-**B. dsh 自己配 HTTPS。** 有域名和证书时：
+**B. Let dsh configure HTTPS itself.** If you have a domain name and certificate:
 
 ```bash
 dsh --profile web --no-open --host 203.0.113.7 --port 8443 --tls-cert /path/fullchain.pem --tls-key /path/privkey.pem --public-url https://her.example.com:8443 --trusted-host her.example.com:8443
 ```
 
-`--host` 要写这台机器网卡上的具体 IP（把例子里的 `203.0.113.7` 换掉），dsh 不接受 `0.0.0.0`。私钥不能带密码。
+Set `--host` to the specific IP address assigned to this machine's network interface (replace the example `203.0.113.7`); dsh does not accept `0.0.0.0`. The private key must not be password-protected.
 
-**C. 放在反向代理后面（Caddy、Nginx）。** dsh 只听本机，由代理负责 HTTPS，并带上 `--public-url` 和 `--trusted-host`。代理要关掉响应缓冲，否则她的长连接（SSE）会卡住；上传大视频要放开请求体大小。Nginx 的写法：
+**C. Put it behind a reverse proxy (Caddy or Nginx).** dsh listens only on the local machine, while the proxy handles HTTPS; pass `--public-url` and `--trusted-host`. Disable response buffering in the proxy, otherwise her long-lived connection (SSE) will stall. Also increase the request-body size limit for large video uploads. For Nginx:
 
 ```nginx
 proxy_buffering off;
@@ -50,35 +50,35 @@ proxy_read_timeout 1d;
 client_max_body_size 2g;
 ```
 
-**只用 HTTP 直接开公网端口**：她能出现、能打字、能出声，但浏览器不给麦克风，页面上"和她说话"是灰的。不建议这样，访问 token 也是明文传的。
+**Exposing a public port directly over HTTP only:** she can appear, exchange text, and produce audio, but the browser will not grant microphone access, so "Talk to her" on the page is grayed out. This is not recommended because the access token is also transmitted in plaintext.
 
-## 3. 她的样子
+## 3. Her Appearance
 
-视频不在 VPS 上生成，在自己电脑上生成好传上去：
+Videos are not generated on the VPS. Generate them on your own computer and upload them:
 
-- **编排 → 外形 → 上传素材文件夹**：传一个按规则命名的片段文件夹（`stand_idle_01.mp4`、`stand_talk_01.mp4`……），大脑导入后她就换上。同名文件夹再传一次会替换。
-- **形象工坊**：每张卡片都能上传参考图、照片和片段，在页面上框人物区，再导入。
+- **Orchestration → Appearance → Upload Asset Folder**: upload a folder of clips named according to the rules (`stand_idle_01.mp4`, `stand_talk_01.mp4`, etc.). She switches to the new appearance after the brain imports it. Uploading a folder with the same name again replaces it.
+- **Appearance Workshop**: each card accepts reference images, photos, and clips. Select the character region on the page, then import.
 
-导入要用 ffmpeg。没有的话装一个：
+Importing requires ffmpeg. Install it if necessary:
 
 ```bash
 sudo apt install ffmpeg
 ```
 
-片段第一次看时下载，之后浏览器长期缓存，同一个文件不会再下；重新导入才会换新地址。
+A clip is downloaded the first time it is viewed, then cached by the browser for a long time; the same file is not downloaded again. Reimporting gives it a new address.
 
-## 4. 声音
+## 4. Voices
 
-| 声音 | VPS 上能用吗 |
+| Voice | Does it work on a VPS? |
 |---|---|
-| Edge | 能。第一次用时自动装好，Python 或 venv 不全也没关系（会改用 uv）。VPS 的 IP 有时会被微软限制，不出声时换百炼试试 |
-| 百炼 | 能，需要 API 密钥 |
-| 本机 Ming | x64 的 Linux 能装（audio.cpp 版，见 [Ming跨平台.md](Ming跨平台.md)），但 VPS 没有显卡，只能用 CPU，多半很慢；装好后设置页会显示一句要几秒，太慢会建议继续用 Edge |
+| Edge | Yes. Its components are installed automatically on first use; an incomplete Python or venv installation is not a problem because it falls back to uv. Microsoft sometimes restricts VPS IP addresses; if there is no audio, try Bailian |
+| Bailian | Yes; an API key is required |
+| Local Ming | It can be installed on x64 Linux (the audio.cpp version; see [Ming Cross-Platform](Ming跨平台.md)), but a VPS has no GPU and must use the CPU, which will probably be very slow. After installation, the Settings page shows how many seconds an utterance takes and recommends continuing with Edge if it is too slow |
 
-浏览器不让网页自己出声：第一次要在页面上点一下，会看到"🔊 点一下开声音"。
+Browsers do not let web pages play audio automatically. You must click the page once before first use; you will see "🔊 Click once to enable sound".
 
-## 5. 几个要知道的
+## 5. Things to Know
 
-- **关掉网页，她就不在了**；大脑还在跑。
-- **同一时间只有一个标签页有她**：新开的标签页接管，旧的显示一个"她"按钮，点一下再接管回来。
-- **语音识别**在 VPS 上做，模型第一次用时下载。小内存的 VPS 可能跑不动，这时打字就好。
+- **Closing the web page makes her disappear**; her brain keeps running.
+- **Only one tab can have her at a time**: a newly opened tab takes over, and the old tab displays a "Her" button that you can click to take her back.
+- **Speech recognition** runs on the VPS, and the model is downloaded on first use. A VPS with little memory may not be able to run it; in that case, use text input.

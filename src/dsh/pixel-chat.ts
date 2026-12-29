@@ -53,7 +53,7 @@ interface Handle {
   agent: {
     session: unknown
     followup(message: { id: string; role: 'user'; content: Array<{ type: 'text'; text: string }>; source: { kind: string } }): void
-    cancel(cause?: unknown): void
+    cancel(cause: { kind: 'user' }): void
     whenIdle(): Promise<void>
   }
 }
@@ -222,7 +222,7 @@ export class PixelChats {
   stop(id: string): ChatView {
     const c = this.chat(id)
     try {
-      c.handle?.agent.cancel(new Error('用户点了停'))
+      c.handle?.agent.cancel({ kind: 'user' })
     } catch {
       // already stopped
     }
@@ -261,7 +261,7 @@ export class PixelChats {
     const c = this.chats.get(id)
     if (c === undefined) return
     try {
-      if (c.busy) c.handle?.agent.cancel(new Error('草稿扔掉了'))
+      if (c.busy) c.handle?.agent.cancel({ kind: 'user' })
     } catch {
       // gone anyway
     }

@@ -37,8 +37,10 @@ import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSy
 import { fileURLToPath } from 'node:url'
 import { basename, dirname, join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
+import { cleanWake, matchWake, type WakeSettings } from '../core/wake.ts'
 import { buildSystemPrompt, cardText, DEFAULT_VOICE, extractCues, extractSounds, FALLBACK_LINES, herPaths, initiativePrompt, invalidCharacter, judgeBargeIn, loadCharacter, memoryContext, OWN_PREFIX, parseOpening, parsePersonaCard, parseTouchLines, performanceSection, personaCardPrompt, readingMs, saveCharacter, SentenceSplitter, serviceOf, SOUND_SECTION, speakable, touchClip, touchLinesPrompt, TouchTracker, withSounds, cleanSplit, lastLines, sizeText, splitReason, type Character, type Moment, type SplitSettings, type TalkLine, type TouchLines } from '../core/index.ts'
 import { digestPrompt, notePrompt, parseDigest, transcriptOf } from '../memory/digest.ts'
+import { cleanToolNames } from './tool-config.ts'
 import { dayOf, FileMemory } from '../memory/store.ts'
 import { PROTOCOL_VERSION, SETTINGS_PAGES, type BodyMessage, type BrainMessage, type DeskPlaces, type LookView, type PackSummary, type SettingsPage, type TalkView, type WindowMode } from '../protocol/index.ts'
 import { saveClipUses } from '../pack/load.ts'
@@ -236,6 +238,8 @@ function run(ctx: Context, config: HerConfig, people: Characters, switchTo: (cid
   const dir = join(paths.characters, cid)
   let services: DshServices | undefined
   let session: HerSession | undefined
+  let effectiveTools: string[] = []
+  let availableTools: string[] = []
   let server: BrainServer | undefined
   let sentAt: number | undefined
   let current: ReplyTrace | undefined
@@ -425,6 +429,27 @@ function run(ctx: Context, config: HerConfig, people: Characters, switchTo: (cid
    * The two desktop places (and the tray icon, the hold key) are the desktop
    * body's to show; what was chosen is kept here for when it connects.
    */
+  const wakeFile = join(paths.root, 'wake.json')
+  let wake: WakeSettings = (() => {
+    try {
+      return cleanWake(JSON.parse(readFileSync(wakeFile, 'utf8')))
+    } catch {
+      return cleanWake(undefined)
+    }
+  })()
+  /** When the wake word was last heard or followed up on. */
+  let wokeAt = 0
+  /** What she said aloud lately: her own voice coming back through the microphone is not you. */
+  let recentSpoken: Array<{ text: string; at: number }> = []
+  const rememberSpoken = (text: string) => {
+    const now = Date.now()
+    recentSpoken = [...recentSpoken.filter(s => now - s.at < 90_000), { text, at: now }].slice(-30)
+  }
+  const ECHO_TAIL_MS = 2500
+  /** The last thing the wake word kept out, to tune its spellings by. Never written down. */
+  let wakeIgnored: string | undefined
+  /** With a wake word the microphone is always open, and her own voice is not listened to. */
+  const listenConfig = () => ({ mic: wake.enabled ? 'always' as const : config.voice.mic, bargeIn: !wake.enabled })
   const placesFile = join(paths.root, 'places.json')
   interface PlacePrefs { wallpaper?: boolean; overlay?: boolean; avatar?: boolean; tray?: boolean; holdKey?: boolean; petScale?: number }
   let placePrefs: PlacePrefs = (() => {
@@ -477,6 +502,7 @@ function run(ctx: Context, config: HerConfig, people: Characters, switchTo: (cid
     const splitter = new SentenceSplitter()
     const sentences = [...splitter.push(text), ...splitter.flush()]
     sentences.forEach((sentence, seq) => saySentence(uid, seq, sentence))
+    rememberSpoken(text)
     speech.end(uid)
     speakingUntil = Math.max(speakingUntil, Date.now() + readingMs(text))
   }
@@ -821,10 +847,10 @@ function run(ctx: Context, config: HerConfig, people: Characters, switchTo: (cid
   /** A reply with no words: record what the turn did instead (tool calls, reasoning only, errors). */
   /** Log the end of her session after a reply with no words; the model's error, when the turn ended on one. */
   const logQuietTurn = async (): Promise<string | undefined> => {
-    const id = session?.sessionId
-    const query = services?.sessionQuery
-    if (id === undefined || query === undefined) return undefined
     try {
+      const id = session?.sessionId
+      const query = services?.sessionQuery
+      if (id === undefined || query === undefined) return undefined
       // The reply's end can come before DSH has written the turn's end (and its error): wait for it a little.
       let events = (await query.readSession(id)).events.slice(-12)
       for (let i = 0; i < 10 && !events.some(e => e.type === 'turn/end'); i++) {
@@ -880,6 +906,38 @@ function run(ctx: Context, config: HerConfig, people: Characters, switchTo: (cid
     broadcast({ t: 'speak.cancel', cid, uid: current.attemptId })
   }
 
+  /** What of an utterance is for her. Undefined: none of it (no wake word, or the wake word alone). */
+  const forHer = (text: string, uttId: string, ambient: boolean | undefined): string | undefined => {
+    // Held or asked to listen (bodies before the wake word do not say which): it is for her.
+    if (!wake.enabled || ambient === false || text === '') return text
+    const now = Date.now()
+    // Her own voice, heard again by the microphone: never for her, wake word or not.
+    const herWords = recentSpoken.filter(s => now - s.at < 90_000).map(s => s.text).join('')
+    if (herWords !== '' && judgeBargeIn(text, herWords) !== 'you') {
+      log({ event: 'wake-echo', text })
+      broadcast({ t: 'heard', cid, uttId, text: '', ignored: 'echo' })
+      if (ambient === undefined) broadcast({ t: 'bubble', cid, text: '', ttlMs: 1 })
+      return undefined
+    }
+    const after = matchWake(text, wake)
+    // While she talks (and just after) only the wake word counts; the follow-up window opens when she is done.
+    const talking = current !== undefined || now < speakingUntil + ECHO_TAIL_MS
+    const followUp = !talking && now - Math.max(wokeAt, speakingUntil) < wake.followUpSeconds * 1000
+    if (after === undefined && !followUp) {
+      wakeIgnored = text
+      broadcast({ t: 'heard', cid, uttId, text: '', ignored: 'filler' })
+      // An older body is showing "thinking" dots for what it sent; clear them.
+      if (ambient === undefined) broadcast({ t: 'bubble', cid, text: '', ttlMs: 1 })
+      return undefined
+    }
+    wokeAt = Date.now()
+    if (after === '') {
+      broadcast({ t: 'heard', cid, uttId, text: '', ignored: 'filler' })
+      broadcast({ t: 'bubble', cid, text: '（嗯？我在听）', ttlMs: 4000 })
+      return undefined
+    }
+    return after ?? text
+  }
   /** You said something (typed or spoken): cut her off if she is talking, then pass it on. */
   const hear = (text: string, via: 'text' | 'voice') => {
     if (session === undefined) return
@@ -991,8 +1049,10 @@ function run(ctx: Context, config: HerConfig, people: Characters, switchTo: (cid
       case 'user.utterance': {
         voice?.warm()
         if (message.text !== undefined) {
-          broadcast({ t: 'heard', cid, uttId: message.uttId, text: message.text })
-          if (message.text.trim() !== '') hear(message.text.trim(), 'voice')
+          const said = forHer(message.text.trim(), message.uttId, message.ambient)
+          if (said === undefined) break
+          broadcast({ t: 'heard', cid, uttId: message.uttId, text: said })
+          if (said !== '') hear(said, 'voice')
           break
         }
         if (audio === undefined || voice === undefined) break
@@ -1003,15 +1063,17 @@ function run(ctx: Context, config: HerConfig, people: Characters, switchTo: (cid
           const barge = lastCut !== undefined && endedAt - lastCut.at < 10_000 ? lastCut : undefined
           lastCut = undefined
           const verdict = barge === undefined ? 'you' : judgeBargeIn(text, (speech?.sentOf(barge.uid) ?? []).map(s => s.text).join(''))
-          log({ event: 'heard', uttId: message.uttId, text, asrMs: ms, audioMs: message.durationMs, verdict })
+          const said = verdict === 'you' ? forHer(text, message.uttId, message.ambient) : text
+          if (said === undefined) return
+          log({ event: 'heard', uttId: message.uttId, text: said, asrMs: ms, audioMs: message.durationMs, verdict })
           if (verdict !== 'you') {
             cutNote = undefined
             broadcast({ t: 'heard', cid, uttId: message.uttId, text: '', ignored: verdict })
             return
           }
-          broadcast({ t: 'heard', cid, uttId: message.uttId, text })
-          lastHeard = { text, at: Date.now() }
-          if (text !== '') hear(text, 'voice')
+          broadcast({ t: 'heard', cid, uttId: message.uttId, text: said })
+          lastHeard = { text: said, at: Date.now() }
+          if (said !== '') hear(said, 'voice')
           sentAt = endedAt
         }, (error: Error) => {
           broadcast({ t: 'heard', cid, uttId: message.uttId, text: '' })
@@ -1412,6 +1474,7 @@ function run(ctx: Context, config: HerConfig, people: Characters, switchTo: (cid
         version: PLUGIN_VERSION,
         character,
         model: target === undefined ? null : { provider: target.provider, model: target.model, ...(target.reasoningEffort === undefined ? {} : { effort: target.reasoningEffort }), chosen: character.model !== undefined },
+        tools: { allow: [...config.tools.allow], effective: session?.effectiveToolNames() ?? [...effectiveTools], available: session?.availableToolNames() ?? [...availableTools], canEdit: ctx.get('configEditor') !== undefined },
         voice: {
           status: voice?.status ?? 'off', speaking: voice?.speaking ?? { status: 'off', service: serviceOf(character.voice.id) }, id: character.voice.id, speed: character.voice.speed, ...(() => { const name = externalVoices.nameOf(character.voice.id); return name === undefined ? {} : { extName: name } })(),
           ming: { ...(ming?.status ?? { state: 'stopped' }), installed: ming?.installed ?? false, settings: ownVoices.settings(), own: ownVoices.list() },
@@ -1452,11 +1515,22 @@ function run(ctx: Context, config: HerConfig, people: Characters, switchTo: (cid
           avatar: placePrefs.avatar !== false, tray: placePrefs.tray !== false, holdKey: placePrefs.holdKey === true, petScale: placePrefs.petScale ?? 1,
         },
         off: herOff,
+        wake: { ...wake, ...(wakeIgnored === undefined ? {} : { ignored: wakeIgnored }) },
         skin: (() => { const id = skins.current(); return id === undefined ? null : skins.get(id)?.skin.name ?? null })(),
         stagePlaying: readPlay(dir).on,
         memory: { facts, episodes, diary, lastDigestDay: memory.lastDigestDay() ?? null },
         materials: (() => { const moved = moveState(paths.root); return moved === undefined ? { state: 'none' as const } : { state: moved.state, at: moved.at } })(),
       }
+    },
+    toolsSet: async allow => {
+      const cleaned = cleanToolNames(allow)
+      const entry = (ctx.fiber as unknown as { entry?: unknown }).entry
+      const editor = ctx.get('configEditor') as { edit(entry: unknown, change: (current: Record<string, unknown>, inherited: Record<string, unknown>) => Record<string, unknown>): Promise<void> } | undefined
+      if (entry === undefined || editor === undefined) throw new Error('Configuration cannot be saved in this profile')
+      await editor.edit(entry, current => {
+        const tools = typeof current.tools === 'object' && current.tools !== null ? current.tools as Record<string, unknown> : {}
+        return { ...current, tools: { ...tools, allow: cleaned } }
+      })
     },
     saveCharacter: patch => {
       const next: Character = { ...character, ...patch, voice: { ...character.voice, ...patch.voice } }
@@ -1967,6 +2041,16 @@ function run(ctx: Context, config: HerConfig, people: Characters, switchTo: (cid
       const pet = webBody.showcase().pet
       return { name: character.name, scenes, ...(pet === undefined ? {} : { pet }) }
     },
+    wakeSet: change => {
+      wake = cleanWake({ ...wake, ...change })
+      wakeIgnored = undefined
+      mkdirSync(paths.root, { recursive: true })
+      writeFileSync(wakeFile, `${JSON.stringify(wake)}\n`)
+      // A welcome again: bodies, old ones too, take the microphone settings from it.
+      const welcome = { t: 'welcome' as const, v: PROTOCOL_VERSION, sessionId: session?.sessionId ?? '', characters: [{ cid, name: character.name, mode: 'overlay' as const }], config: { ...listenConfig(), focus: initiative.focused, off: herOff, ...bodyPrefs(), ...(character.pixel === undefined ? {} : { pixel: character.pixel }) } }
+      server?.broadcast(welcome)
+      webBody.send(welcome)
+    },
     placesSet: change => {
       const desk = { ...(change.wallpaper === undefined ? {} : { wallpaper: change.wallpaper }), ...(change.overlay === undefined ? {} : { overlay: change.overlay }) }
       if (Object.keys(desk).length > 0) {
@@ -2203,6 +2287,10 @@ function run(ctx: Context, config: HerConfig, people: Characters, switchTo: (cid
       playAction,
       // She can put on a skin, or change an SVG of herself, when you ask (§6.4).
       extraTools: () => herLookTools({ ...designDeps, wear: id => skins.use(id) }),
+      allowedTools: () => config.tools.allow,
+      web: () => services?.web,
+      toolsChanged: names => { effectiveTools = [...names] },
+      availableToolsChanged: names => { availableTools = [...names] },
       aboutYou,
       memory,
       dir,
@@ -2266,6 +2354,7 @@ function run(ctx: Context, config: HerConfig, people: Characters, switchTo: (cid
     speech = new SpeechQueue((text, cues) => herVoice.synthesize(speakable(text), cues), {
       sentence(uid, seq, text, audio, cues) {
         const withCues = cues.length === 0 ? {} : { cues }
+        rememberSpoken(text)
         speakingUntil = Math.max(speakingUntil, Date.now()) + (audio?.durationMs ?? readingMs(text))
         if (audio === undefined) {
           broadcast({ t: 'speak.seg', cid, uid, seq, text, durationMs: text === '' ? 300 : readingMs(text), ...withCues })
@@ -2305,7 +2394,7 @@ function run(ctx: Context, config: HerConfig, people: Characters, switchTo: (cid
           v: PROTOCOL_VERSION,
           sessionId: session?.sessionId ?? '',
           characters: [{ cid, name: character.name, mode: 'overlay' }],
-          config: { mic: config.voice.mic, bargeIn: true, focus: initiative.focused, off: herOff, ...bodyPrefs(), ...(character.pixel === undefined ? {} : { pixel: character.pixel }) },
+          config: { ...listenConfig(), focus: initiative.focused, off: herOff, ...bodyPrefs(), ...(character.pixel === undefined ? {} : { pixel: character.pixel }) },
         }
       },
       message: (_client, message, audio) => onBodyMessage(message, audio),
@@ -2395,6 +2484,8 @@ function run(ctx: Context, config: HerConfig, people: Characters, switchTo: (cid
       speech = undefined
       const closing = session
       session = undefined
+      effectiveTools = []
+      availableTools = []
       server = undefined
       closing?.interrupt()
       await Promise.all([closing?.dispose(), brain.stop()])
@@ -2439,7 +2530,7 @@ function run(ctx: Context, config: HerConfig, people: Characters, switchTo: (cid
       return path === undefined ? new Response('not found', { status: 404 }) : new Response(readFileSync(path), { headers: { 'content-type': 'image/png', 'cache-control': 'private, no-cache' } })
     })
     get('events', request => webBody.connect(request.signal, () => {
-      webBody.send({ t: 'welcome', v: PROTOCOL_VERSION, sessionId: session?.sessionId ?? '', characters: [{ cid, name: character.name, mode: 'overlay' }], config: { mic: config.voice.mic, bargeIn: true, focus: initiative.focused, off: herOff } })
+      webBody.send({ t: 'welcome', v: PROTOCOL_VERSION, sessionId: session?.sessionId ?? '', characters: [{ cid, name: character.name, mode: 'overlay' }], config: { ...listenConfig(), focus: initiative.focused, off: herOff } })
       refreshBodyPack()
       refreshTalkSoon()
       log({ event: 'web-body', state: 'connected' })
@@ -2598,7 +2689,7 @@ function run(ctx: Context, config: HerConfig, people: Characters, switchTo: (cid
       fetch: async request => {
         const query = new URL(request.url).searchParams
         const pcm = new Uint8Array(await request.arrayBuffer())
-        onBodyMessage({ t: 'user.utterance', cid, uttId: query.get('uttId') ?? `w${Date.now()}`, format: 'pcm16@16k', durationMs: Number(query.get('durationMs')) || 0, stream: 0 }, pcm)
+        onBodyMessage({ t: 'user.utterance', cid, uttId: query.get('uttId') ?? `w${Date.now()}`, format: 'pcm16@16k', durationMs: Number(query.get('durationMs')) || 0, stream: 0, ...(query.has('ambient') ? { ambient: query.get('ambient') === '1' } : {}) }, pcm)
         return new Response(JSON.stringify({ ok: true }), { headers: { 'content-type': 'application/json' } })
       },
     }))
@@ -2607,7 +2698,18 @@ function run(ctx: Context, config: HerConfig, people: Characters, switchTo: (cid
 
   ctx.inject([...SERVICES], (serviceCtx) => {
     serviceCtx.effect(() => {
-      services = serviceCtx as unknown as DshServices
+      const view = serviceCtx as unknown as DshServices
+      services = {
+        loader: view.loader,
+        agentPresets: serviceCtx.get('agentPresets'),
+        agents: view.agents,
+        agentDefaultModel: view.agentDefaultModel,
+        workspaceRegistry: view.workspaceRegistry,
+        sessionTitle: view.sessionTitle,
+        sessionQuery: view.sessionQuery,
+        llm: view.llm,
+        web: serviceCtx.get('web'),
+      }
       open()
       return () => { services = undefined }
     })

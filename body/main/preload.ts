@@ -8,7 +8,7 @@ const bridge: HerBridge = {
   menu: () => ipcRenderer.send('menu'),
   say: text => ipcRenderer.invoke('say', text),
   send: message => ipcRenderer.invoke('send', message),
-  utterance: (uttId, pcm, durationMs) => ipcRenderer.invoke('utterance', uttId, pcm, durationMs),
+  utterance: (uttId, pcm, durationMs, ambient) => ipcRenderer.invoke('utterance', uttId, pcm, durationMs, ambient),
   interactive: on => ipcRenderer.send('interactive', on),
   onBrain: listener => { ipcRenderer.on('brain', (_event, message, audio) => listener(message, audio)) },
   onStatus: listener => { ipcRenderer.on('status', (_event, status, detail) => listener(status, detail)) },

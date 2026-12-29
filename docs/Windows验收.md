@@ -1,49 +1,49 @@
-# Windows 验收
+# Windows Acceptance Testing
 
-竞品的用户几乎都在 Windows 上，而我们在 Windows 上验证得最少。自动检查（CI）只能证明程序能打包、能启动、单元测试能过，下面这些必须在真机上试。
+Almost all competing products' users are on Windows, yet Windows is where we have done the least validation. Automated checks (CI) can prove only that the application builds, starts, and passes unit tests. The following checks must be performed on a physical machine.
 
-建议用一台没有开发环境的 Win11：没装过 Node、Git 和 ffmpeg。每一项记下通过或没通过，没通过就截图。
+Use a Win11 machine without a development environment if possible: no Node, Git, or ffmpeg installed. Record whether each item passes or fails, and take a screenshot of every failure.
 
-## 1. 安装
+## 1. Installation
 
-- [ ] 在 dsh 桌面版的插件页搜 `dsh-her` 并安装，完全退出 dsh 再打开。
-- [ ] 打开侧栏的"她"，自动进入向导，第一步的检查项都是绿的（模型除外，模型要自己配）。
-- [ ] 点"下载安装身体"，进度条在走；关掉代理再试一次，能换镜像或给出看得懂的提示。
-- [ ] 身体装好后自动启动，右下角出现她（或占位的圆形），托盘有图标。
-- [ ] 系统弹出的"未知发布者"提示：记下原文和点了什么。
+- [ ] Search for `dsh-her` on the dsh desktop app's Plugins page and install it, then quit dsh completely and reopen it.
+- [ ] Open "Her" in the sidebar. The wizard opens automatically, and all checks in the first step are green (except the model check; you must configure the model yourself).
+- [ ] Click "Download and Install Body" and verify that the progress bar advances. Disable the proxy and try again; it should switch to a mirror or display an intelligible message.
+- [ ] The body starts automatically after installation, and she (or a circular placeholder) appears at the lower right, with an icon in the system tray.
+- [ ] If Windows displays an "Unknown publisher" prompt, record its exact wording and what you clicked.
 
-## 2. 说话
+## 2. Speech
 
-- [ ] 双击她打开输入框，打字发送，她出声回答，气泡有字。
-- [ ] Ctrl+Alt+空格 说一句，她听到并回答。第一次会下载识别模型（约 170 MB）。
-- [ ] 她说话时你开口，她马上停。
-- [ ] 外放（不戴耳机）时不会把自己的声音当成你在说话。
+- [ ] Double-click her to open the input box, type and send a message, and verify that she answers aloud and text appears in the speech bubble.
+- [ ] Press Ctrl+Alt+Space and say something; she hears it and answers. The first use downloads the recognition model (approximately 170 MB).
+- [ ] Start speaking while she is talking; she stops immediately.
+- [ ] When using speakers (without headphones), she does not mistake her own voice for your speech.
 
-## 3. 形象
+## 3. Appearance
 
-- [ ] 形象工坊上传参考图和片段，导入成功，她换上新形象。
-- [ ] 右键切换：浮在最上层、住在壁纸里、普通窗口。
-- [ ] 在「总览」只打开「壁纸里」，反复关闭再打开。场景铺满主屏，桌面图标在前面，当前应用保留焦点，没有独立弹窗。
-- [ ] 同时打开「桌面上」时，只有桌宠浮在前面。单独开关「在 dsh 中」不会影响桌面壁纸。
-- [ ] Windows 无法挂载壁纸时，「总览」提示重试，壁纸不会变成浮窗。恢复后点「重试」能显示壁纸，原有桌宠设置保留。
-- [ ] 住在壁纸里时桌面图标还能点。**任何时候都不能改掉系统原来的壁纸。**
-- [ ] 住在壁纸里时用托盘菜单打字，她不会跳回浮在最上层。
-- [ ] 高分屏（缩放 150%、200%）和双屏下，她的位置和大小正常，拖动不漂移。
+- [ ] Upload a reference image and a clip in Appearance Workshop, import them successfully, and verify that she adopts the new appearance.
+- [ ] Use the right-click menu to switch between Always on Top, Live in Wallpaper, and Normal Window.
+- [ ] Turn on only "In Wallpaper" in "Overview", then turn it off and on again repeatedly. The scene fills the primary screen, the desktop icons stay in front, the current application keeps focus, and no separate window pops up.
+- [ ] When "On Desktop" is also turned on, only the desktop pet floats in front. Toggling "In dsh" on its own does not affect the desktop wallpaper.
+- [ ] When Windows cannot attach the wallpaper, "Overview" prompts you to retry, and the wallpaper never turns into a floating window. After recovery, click "Retry" to show the wallpaper; the existing desktop-pet settings are preserved.
+- [ ] Desktop icons remain clickable while she lives in the wallpaper. **The system's original wallpaper must never be replaced.**
+- [ ] While she lives in the wallpaper, type through the tray menu and verify that she does not jump back to Always on Top.
+- [ ] On high-DPI displays (150% and 200% scaling) and dual-monitor setups, her position and size remain correct and dragging does not drift.
 
-## 4. 这次新加的
+## 4. New Features in This Round
 
-- [ ] 走完向导，不说话，动动鼠标，一分钟左右她主动打招呼。
-- [ ] 点头、点身体，她马上动一下并有短音；隔 8 秒再点，她说一句符合人设的话。
-- [ ] 按住不动 1 秒，她摇一下；拖动时只动位置，不说话。
-- [ ] 双击只打开输入框，她不说话。
-- [ ] 锁屏回来超过 30 分钟，她会说一句（今天说过 3 次就不会，设置页写着原因）。
-- [ ] 托盘菜单勾"专注一会儿"，设置页显示专注中；取消后恢复。
-- [ ] 设置 → 人设：贴一张人设卡，拆成名字和人设，试聊后保存。
-- [ ] 设置 → 主动说话：调次数和安静时段，点"现在让她说一句"。
+- [ ] Finish the wizard, remain silent, and move the mouse; she initiates a greeting after about one minute.
+- [ ] Click her head or body; she immediately moves and plays a short sound. Click again after 8 seconds; she says a line consistent with her persona.
+- [ ] Press and hold without moving for 1 second; she shakes. Dragging changes only her position and produces no speech.
+- [ ] Double-clicking opens only the input box; she does not speak.
+- [ ] Return from the lock screen after more than 30 minutes; she says something (unless she has already done so 3 times today, in which case the Settings page explains why).
+- [ ] Select "Focus for a While" in the tray menu; the Settings page shows that focus mode is active. Clear it and verify that normal behavior resumes.
+- [ ] Settings → Persona: paste a persona card, verify that it is split into a name and persona, try chatting, then save.
+- [ ] Settings → Proactive Speech: adjust the frequency and quiet hours, then click "Make her say something now".
 
-## 5. 长时间
+## 5. Extended Use
 
-- [ ] 开着放一小时：任务管理器看 CPU 和内存，记下数字。
-- [ ] 睡眠唤醒后，她还在，还能说话。
-- [ ] 全屏玩游戏或开视频会议时，她有没有打扰（她看不出别的程序全屏，要靠专注模式）。
-- [ ] 卸载插件后，身体退出，系统壁纸还是原来的。
+- [ ] Leave her running for one hour. Check CPU and memory usage in Task Manager and record the values.
+- [ ] After sleep and wake, she is still present and can still speak.
+- [ ] Note whether she interrupts full-screen games or video conferences (she cannot detect that another application is full-screen, so focus mode must be used).
+- [ ] After the plugin is uninstalled, the body exits and the system wallpaper remains unchanged.

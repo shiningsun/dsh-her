@@ -6,6 +6,7 @@
  */
 
 import { useCallback, useState, type ReactNode } from 'react'
+import { useT } from './i18n.tsx'
 
 type Tone = 'ok' | 'warn' | 'bad' | 'off'
 
@@ -20,6 +21,7 @@ export function Fold({ id, title, summary, tone, summaryClass, open, onToggle, c
   onToggle: () => void
   children: ReactNode
 }) {
+  const t = useT()
   return (
     <div className={`her-card her-foldcard${open ? ' open' : ''}`} {...(id === undefined ? {} : { id })}>
       <button className="her-fold" onClick={onToggle} aria-expanded={open}>
@@ -31,7 +33,7 @@ export function Fold({ id, title, summary, tone, summaryClass, open, onToggle, c
           {tone !== undefined && <span className={`her-dot ${tone}`} />}
           {summary}
         </span>
-        <span className="her-fold-toggle">{open ? '收起' : '展开'}</span>
+        <span className="her-fold-toggle">{open ? t('收起', 'Collapse') : t('展开', 'Expand')}</span>
       </button>
       {open && <div className="her-fold-body">{children}</div>}
     </div>

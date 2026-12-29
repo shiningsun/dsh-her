@@ -7,12 +7,13 @@
 
 import type { WebIntro } from '../dsh/api.ts'
 import { herApi } from './api.ts'
+import { t } from './i18n.ts'
 import { inkOf, PixelFrame } from './pixel/host.ts'
 
 export function showIntro(intro: WebIntro): void {
   const veil = document.createElement('div')
   veil.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.25);cursor:pointer'
-  veil.title = '点一下跳过'
+  veil.title = t('点一下跳过', 'Click to skip')
   if (intro.pixel !== undefined) {
     // A 像素动画 (docs/像素动画设计.md §6): drawn in its sandbox over the page, a click skips it.
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return

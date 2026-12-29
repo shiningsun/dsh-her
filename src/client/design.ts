@@ -4,12 +4,13 @@
  */
 
 import { herApi } from './api.ts'
+import { t } from './i18n.ts'
 
 /** "AI 做一套" (§18): a new skin conversation, opened in dsh with the AI already asking. `id`: change that skin instead. */
-export async function openSkinDesign(id?: string): Promise<string | undefined> {
+export async function openSkinDesign(id?: string): Promise<{ kind: 'ok' | 'error'; text: string } | undefined> {
   const result = await herApi.designSkin(id)
-  if (!result.ok) return result.message
-  if (window.__herOpenSession === undefined) return '对话开好了：在左侧她的工作区里打开"做一套皮肤（+AI）"，AI 已经在问你了。'
+  if (!result.ok) return { kind: 'error', text: result.message }
+  if (window.__herOpenSession === undefined) return { kind: 'ok', text: t('对话开好了：在左侧她的工作区里打开"做一套皮肤（+AI）"，AI 已经在问你了。', 'The conversation is ready: open “Create a Skin (+AI)” in Her workspace on the left; the AI has already started asking questions.') }
   window.__herOpenSession(result.sessionId)
   return undefined
 }
@@ -17,7 +18,7 @@ export async function openSkinDesign(id?: string): Promise<string | undefined> {
 export async function openDesign(focus: string): Promise<string | undefined> {
   const result = await herApi.designOpen(focus)
   if (!result.ok) return result.message
-  if (window.__herOpenSession === undefined) return '设计会话准备好了：在左侧她的工作区里打开"设计（+AI）"，说你想怎么改。'
+  if (window.__herOpenSession === undefined) return t('设计会话准备好了：在左侧她的工作区里打开"设计（+AI）"，说你想怎么改。', 'The design session is ready: open “Design (+AI)” in Her workspace on the left and describe what you want to change.')
   window.__herOpenSession(result.sessionId)
   return undefined
 }

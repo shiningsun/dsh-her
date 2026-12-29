@@ -10,40 +10,44 @@ import { herApi, type StageView } from './api.ts'
 import { uploadFiles, type UploadProgress } from './upload.ts'
 import { openDesign } from './design.ts'
 import { Icon } from './icons.tsx'
+import { useT } from './i18n.tsx'
 import type { Cell, Hold, Scene, Stage, When, WhenKind } from '../pack/stage.ts'
 
+type Translate = ReturnType<typeof useT>
 type Row = 'skin' | 'avatar' | 'desktop' | 'pet'
-const ROW_LABEL: Record<Row, string> = { skin: '皮肤', avatar: '头像', desktop: '桌面', pet: '宠物' }
+const rowLabels = (t: Translate): Record<Row, string> => ({ skin: t('皮肤', 'Skin'), avatar: t('头像', 'Avatar'), desktop: t('桌面', 'Desktop'), pet: t('宠物', 'Pet') })
 const LIBRARY: Array<Exclude<Row, 'skin'>> = ['avatar', 'desktop', 'pet']
 /** A row of the 素材库: the three of 编排, and her 三视图 (reference pictures). */
 type LibRow = Exclude<Row, 'skin'> | 'sheet'
-const LIB_LABEL: Record<LibRow, string> = { avatar: '头像', desktop: '桌面', pet: '宠物', sheet: '三视图' }
+const libLabels = (t: Translate): Record<LibRow, string> => ({ avatar: t('头像', 'Avatar'), desktop: t('桌面', 'Desktop'), pet: t('宠物', 'Pet'), sheet: t('三视图', 'Turnaround sheet') })
 
-const WHEN_LABEL: Record<WhenKind, string> = {
-  'her-speaking': '她开口', 'you-speaking': '你在说', thinking: '她在想', touched: '被碰', back: '你回来了', opening: '她先开口时',
-  active: '你在用电脑', idle: '你很久没动', hours: '时间段', 'quiet-hours': '安静时段', random: '隔一会儿随机',
-  'she-chooses': '她自己选', 'you-ask': '你说了', days: '星期几', dates: '日期', all: '同时满足',
-}
-const WEEK = ['日', '一', '二', '三', '四', '五', '六']
+const whenLabels = (t: Translate): Record<WhenKind, string> => ({
+  'her-speaking': t('她开口', 'She speaks'), 'you-speaking': t('你在说', 'You speak'), thinking: t('她在想', 'She thinks'), touched: t('被碰', 'Touched'), back: t('你回来了', 'You return'), opening: t('她先开口时', 'When she speaks first'),
+  active: t('你在用电脑', 'You are using the computer'), idle: t('你很久没动', 'You have been inactive'), hours: t('时间段', 'Time range'), 'quiet-hours': t('安静时段', 'Quiet hours'), random: t('隔一会儿随机', 'At random intervals'),
+  'she-chooses': t('她自己选', 'She chooses'), 'you-ask': t('你说了', 'You asked'), days: t('星期几', 'Days of the week'), dates: t('日期', 'Dates'), all: t('同时满足', 'All conditions met'),
+})
+const weekDays = (t: Translate): string[] => [t('日', 'Sun'), t('一', 'Mon'), t('二', 'Tue'), t('三', 'Wed'), t('四', 'Thu'), t('五', 'Fri'), t('六', 'Sat')]
 const ADDABLE: WhenKind[] = ['her-speaking', 'you-speaking', 'thinking', 'touched', 'back', 'opening', 'active', 'idle', 'hours', 'quiet-hours', 'random', 'she-chooses', 'you-ask']
 
-export function whenText(when: When): string {
+export function whenText(when: When, t: Translate): string {
   switch (when.on) {
-    case 'touched': return `被碰${when.part === 'head' ? '头' : when.part === 'body' ? '身体' : ''}${when.kind === 'long' ? '（按住）' : ''}`
-    case 'hours': return `${when.hours.replace(/\s/g, '').replace('-', '–')} 点`
-    case 'random': return `每 ${when.everyMinutes[0]}–${when.everyMinutes[1]} 分钟随机`
-    case 'days': return `星期${when.days.map(d => WEEK[d]).join('、')}`
-    case 'dates': return `${when.from.replace('-', '月')}日到${when.to.replace('-', '月')}日`
-    case 'all': return when.of.map(whenText).join(' 并且 ')
-    default: return WHEN_LABEL[when.on]
+    case 'touched': return t(`被碰${when.part === 'head' ? '头' : when.part === 'body' ? '身体' : ''}${when.kind === 'long' ? '（按住）' : ''}`, `${when.kind === 'long' ? 'Long-press' : 'Touch'}${when.part === 'head' ? ' head' : when.part === 'body' ? ' body' : ''}`)
+    case 'hours': return t(`${when.hours.replace(/\s/g, '').replace('-', '–')} 点`, when.hours.replace(/\s/g, '').replace('-', '–'))
+    case 'random': return t(`每 ${when.everyMinutes[0]}–${when.everyMinutes[1]} 分钟随机`, `Randomly every ${when.everyMinutes[0]}–${when.everyMinutes[1]} minutes`)
+    case 'days': return t(`星期${when.days.map(d => weekDays(t)[d]).join(t('、', ', '))}`, `Every ${when.days.map(d => weekDays(t)[d]).join(', ')}`)
+    case 'dates': return t(`${when.from.replace('-', '月')}日到${when.to.replace('-', '月')}日`, `${when.from} to ${when.to}`)
+    case 'all': return when.of.map(w => whenText(w, t)).join(t(' 并且 ', ' and '))
+    default: return whenLabels(t)[when.on]
   }
 }
-const holdText = (hold: Hold | undefined) => hold === 'once' ? '播一遍' : hold === 'while' || hold === undefined ? '条件满足时一直在' : `持续 ${hold.minutes} 分钟`
+const holdText = (hold: Hold | undefined, t: Translate) => hold === 'once' ? t('播一遍', 'Play once') : hold === 'while' || hold === undefined ? t('条件满足时一直在', 'Present while the condition is met') : t(`持续 ${hold.minutes} 分钟`, `Lasts ${hold.minutes} minutes`)
 
 const fileUrl = (row: string, name: string) => `/api/dsh-her/web/library-file?row=${encodeURIComponent(row)}&name=${encodeURIComponent(name)}`
 
 /** `part`: the table of scenes (编排), or the 素材库; each is a page of its own. */
 export function StageEditor({ part = 'table', onLibrary, onGuide, sheet, onSheet }: { part?: 'table' | 'library'; onLibrary?: () => void; onGuide?: () => void; sheet?: string; onSheet?: (name: string | null) => void }) {
+  const t = useT()
+  const rowLabel = rowLabels(t)
   const [view, setView] = useState<StageView>()
   const [draft, setDraft] = useState<Stage>()
   const [dirty, setDirty] = useState(false)
@@ -65,8 +69,8 @@ export function StageEditor({ part = 'table', onLibrary, onGuide, sheet, onSheet
   }, [])
   useEffect(() => { void herApi.stageGet().then(r => take(r)) }, [take])
 
-  if (view === undefined) return <p className="her-muted">正在读编排…</p>
-  if (draft === undefined) return <div><p className="her-danger">编排文件用不了：{view.problems.join('；')}</p></div>
+  if (view === undefined) return <p className="her-muted">{t('正在读编排…', 'Loading choreography…')}</p>
+  if (draft === undefined) return <div><p className="her-danger">{t('编排文件用不了：', 'The choreography file cannot be used: ')}{view.problems.join(t('；', '; '))}</p></div>
 
   const edit = (change: (stage: Stage) => void) => {
     const next = structuredClone(draft)
@@ -76,7 +80,7 @@ export function StageEditor({ part = 'table', onLibrary, onGuide, sheet, onSheet
     setNote(undefined)
   }
   const sceneOf = (stage: Stage, id: string) => stage.scenes.find(s => s.id === id)!
-  const save = async () => take(await herApi.stageSave(draft), '已保存。之前的样子留成了一个版本，可以退回。')
+  const save = async () => take(await herApi.stageSave(draft), t('已保存。之前的样子留成了一个版本，可以退回。', 'Saved. The previous state was kept as a version that you can restore.'))
   const cancel = () => {
     setDraft(view.stage === undefined ? undefined : structuredClone(view.stage))
     setDirty(false)
@@ -84,31 +88,31 @@ export function StageEditor({ part = 'table', onLibrary, onGuide, sheet, onSheet
   }
   const addScene = () => {
     const id = `s${Date.now().toString(36)}`
-    edit(stage => { stage.scenes.push({ id, name: `场景${stage.scenes.length}`, when: [{ on: 'she-chooses' }], hold: { minutes: 10 }, cells: {} }) })
+    edit(stage => { stage.scenes.push({ id, name: t(`场景${stage.scenes.length}`, `Scene ${stage.scenes.length}`), when: [{ on: 'she-chooses' }], hold: { minutes: 10 }, cells: {} }) })
     setColumn(id)
     setCell(undefined)
   }
   const selected = column === undefined ? undefined : draft.scenes.find(s => s.id === column)
-  const rows = (draft.rows.filter(r => r in ROW_LABEL) as Row[])
+  const rows = (draft.rows.filter(r => r in rowLabel) as Row[])
 
   if (part === 'library') {
     return (
       <div className="her-stage">
         <section className="her-card">
-          <p className="her-muted">文件名就是素材的名字（"打麻将.mp4"就叫"打麻将"）。可以一次选好多个，也可以选一整个文件夹。传上来的每个文件都会对照规格看一遍，不合适的地方标出来，但照样能用。</p>
-          <details className="her-more"><summary>每一行要什么样的文件</summary>
+          <p className="her-muted">{t('文件名就是素材的名字（"打麻将.mp4"就叫"打麻将"）。可以一次选好多个，也可以选一整个文件夹。传上来的每个文件都会对照规格看一遍，不合适的地方标出来，但照样能用。', 'The filename is the material name ("mahjong.mp4" is named "mahjong"). You can select multiple files or an entire folder. Every uploaded file is checked against the specifications; issues are flagged, but the file can still be used.')}</p>
+          <details className="her-more"><summary>{t('每一行要什么样的文件', 'File requirements for each row')}</summary>
             <ul>
-              <li><b>三视图</b>：她的正面、侧面、背面在一张图里，2048×1152 左右。别的图和视频都拿它当参考来做。</li>
-              <li><b>头像</b>：正方形，512×512 左右；图片（PNG、WebP、SVG）或 15 秒以内的视频。</li>
-              <li><b>桌面</b>：和屏幕一样的横版比例（16:9 或 16:10），宽 1920 以上，最好和屏幕一样大；视频或图片。</li>
-              <li><b>宠物</b>：透明背景，竖版，高 1280 左右；视频 5–10 秒，首尾能接上就能无缝循环。纯绿背景的传上来点"抠掉背景"。</li>
-              <li>SVG 里能运行的东西（脚本、点击事件、外部链接）上传时会去掉，画面不受影响。</li>
+              <li><b>{t('三视图', 'Turnaround sheet')}</b>{t('：她的正面、侧面、背面在一张图里，2048×1152 左右。别的图和视频都拿它当参考来做。', ': Her front, side, and back in one image, around 2048×1152. Use it as the reference for other images and videos.')}</li>
+              <li><b>{t('头像', 'Avatar')}</b>{t('：正方形，512×512 左右；图片（PNG、WebP、SVG）或 15 秒以内的视频。', ': Square, around 512×512; an image (PNG, WebP, SVG) or a video up to 15 seconds long.')}</li>
+              <li><b>{t('桌面', 'Desktop')}</b>{t('：和屏幕一样的横版比例（16:9 或 16:10），宽 1920 以上，最好和屏幕一样大；视频或图片。', ': Landscape aspect ratio matching the screen (16:9 or 16:10), at least 1920 pixels wide, preferably the same size as the screen; video or image.')}</li>
+              <li><b>{t('宠物', 'Pet')}</b>{t('：透明背景，竖版，高 1280 左右；视频 5–10 秒，首尾能接上就能无缝循环。纯绿背景的传上来点"抠掉背景"。', ': Transparent background, portrait orientation, around 1280 pixels high; 5–10 second videos loop seamlessly when the ends connect. For a solid green background, upload it and click "Remove background".')}</li>
+              <li>{t('SVG 里能运行的东西（脚本、点击事件、外部链接）上传时会去掉，画面不受影响。', 'Executable SVG content (scripts, click handlers, and external links) is removed during upload without affecting the artwork.')}</li>
             </ul>
           </details>
           {onGuide !== undefined && (
             <button className="her-linkrow" onClick={onGuide}>
               <Icon name="guide" />
-              <span><b>不知道该做哪些、怎么做？</b><small>「素材指南」里每一样都写了尺寸、要求，和能直接复制的提示词。</small></span>
+              <span><b>{t('不知道该做哪些、怎么做？', 'Not sure what to make or how?')}</b><small>{t('「素材指南」里每一样都写了尺寸、要求，和能直接复制的提示词。', 'The Material Guide lists dimensions, requirements, and ready-to-copy prompts for every item.')}</small></span>
               <Icon name="arrow" size={16} />
             </button>
           )}
@@ -123,30 +127,30 @@ export function StageEditor({ part = 'table', onLibrary, onGuide, sheet, onSheet
     <div className="her-stage">
       <section className={`her-card her-playcard${view.playing ? ' on' : ''}`}>
         <div className="her-setrow">
-          <div><b>让她按这份编排来</b><span>{view.playing ? '保存以后她马上换。关掉就回到原来用的形象。' : '现在她还按「形象」里选的来；打开后按这张表，关掉就回去。'}</span></div>
+          <div><b>{t('让她按这份编排来', 'Make her follow this choreography')}</b><span>{view.playing ? t('保存以后她马上换。关掉就回到原来用的形象。', 'She changes as soon as you save. Turn this off to return to the previously selected appearance.') : t('现在她还按「形象」里选的来；打开后按这张表，关掉就回去。', 'She currently follows the selection under Appearance. Turn this on to use this table, or off to return.')}</span></div>
           <input type="checkbox" checked={view.playing} onChange={e => {
             const on = e.target.checked
-            void herApi.stagePlay(on).then(r => take(r, on ? '她现在按这份编排来。' : '回到了原来的形象。'))
+            void herApi.stagePlay(on).then(r => take(r, on ? t('她现在按这份编排来。', 'She now follows this choreography.') : t('回到了原来的形象。', 'Returned to the original appearance.')))
           }} />
         </div>
       </section>
       {view.playing && view.playNotes.length > 0 && <ul className="her-warnlist">{view.playNotes.map(n => <li key={n}>{n}</li>)}</ul>}
       <section className="her-card">
       <div className="her-row her-toolbar">
-        <button className="her-btn primary" disabled={!dirty} onClick={() => void save()}>保存</button>
-        {dirty && <button className="her-btn" onClick={cancel}>不保存，回到原样</button>}
+        <button className="her-btn primary" disabled={!dirty} onClick={() => void save()}>{t('保存', 'Save')}</button>
+        {dirty && <button className="her-btn" onClick={cancel}>{t('不保存，回到原样', 'Discard changes')}</button>}
         {view.versions.length > 0 && (
-          <select className="her-select" style={{ width: 'auto' }} value="" onChange={e => { if (e.target.value !== '' && window.confirm('退回到这个版本？现在的样子也会留成一个版本。')) void herApi.stageRestore(e.target.value).then(r => take(r, '已退回。')) }}>
-            <option value="">退回到之前的版本…</option>
+          <select className="her-select" style={{ width: 'auto' }} value="" onChange={e => { if (e.target.value !== '' && window.confirm(t('退回到这个版本？现在的样子也会留成一个版本。', 'Restore this version? The current state will also be kept as a version.'))) void herApi.stageRestore(e.target.value).then(r => take(r, t('已退回。', 'Version restored.'))) }}>
+            <option value="">{t('退回到之前的版本…', 'Restore a previous version…')}</option>
             {view.versions.map(v => <option key={v.id} value={v.id}>{new Date(v.at).toLocaleString()}{v.name === '' ? '' : ` · ${v.name}`}</option>)}
           </select>
         )}
-        <button className="her-btn small her-ai" title="让 dsh 的模型帮你改：打开设计会话，说你想怎么改" onClick={() => void openDesign('整份编排').then(m => m !== undefined && setNote({ kind: 'error', text: m }))}>+AI 改编排</button>
+        <button className="her-btn small her-ai" title={t('让 dsh 的模型帮你改：打开设计会话，说你想怎么改', 'Ask the dsh model to help: open a design session and describe your changes')} onClick={() => void openDesign(t('整份编排', 'Entire choreography')).then(m => m !== undefined && setNote({ kind: 'error', text: m }))}>+AI {t('改编排', 'Edit choreography')}</button>
         <span className="her-grow" />
-        <button className="her-btn small" onClick={() => { setBig(!big); setCell(undefined); setColumn(undefined) }}>{big ? '收起大舞台' : '宠物的位置和大小'}</button>
+        <button className="her-btn small" onClick={() => { setBig(!big); setCell(undefined); setColumn(undefined) }}>{big ? t('收起大舞台', 'Collapse stage preview') : t('宠物的位置和大小', 'Pet position and size')}</button>
       </div>
       {note !== undefined && <p className={note.kind === 'ok' ? 'her-ok' : 'her-danger'}>{note.text}</p>}
-      <p className="her-faint">点格子选素材，点列头改这个场景什么时候出现。格子空着就沿用下面一层的，最后落到"初始"。</p>
+      <p className="her-faint">{t('点格子选素材，点列头改这个场景什么时候出现。格子空着就沿用下面一层的，最后落到"初始"。', 'Click a cell to select materials, or a column header to change when the scene appears. Empty cells inherit from the next layer down, ultimately falling back to "Initial".')}</p>
       {[...view.problems, ...view.missing].length > 0 && (
         <ul className="her-warnlist">{[...view.problems, ...view.missing].map(p => <li key={p}>{p}</li>)}</ul>
       )}
@@ -160,25 +164,25 @@ export function StageEditor({ part = 'table', onLibrary, onGuide, sheet, onSheet
                 <th key={scene.id} className={`${column === scene.id ? 'on' : ''}${scene.off === true ? ' off' : ''}`} onClick={() => { setColumn(column === scene.id ? undefined : scene.id); setCell(undefined) }}>
                   <Thumb view={view} stage={draft} scene={scene} />
                   <div className="her-stage-name">{scene.name}</div>
-                  <div className="her-faint">{i === 0 ? '平时' : scene.off === true ? '暂时不用' : (scene.when ?? []).map(whenText).join(' / ') || '没有时机'}</div>
+                  <div className="her-faint">{i === 0 ? t('平时', 'Default') : scene.off === true ? t('暂时不用', 'Disabled for now') : (scene.when ?? []).map(w => whenText(w, t)).join(' / ') || t('没有时机', 'No timing')}</div>
                 </th>
               ))}
-              <th className="her-stage-add"><button className="her-btn" title="加一列场景" onClick={addScene}>＋</button></th>
+              <th className="her-stage-add"><button className="her-btn" title={t('加一列场景', 'Add a scene column')} onClick={addScene}>＋</button></th>
             </tr>
           </thead>
           <tbody>
             {rows.map(row => (
               <tr key={row}>
-                <td className="her-stage-row">{ROW_LABEL[row]}</td>
+                <td className="her-stage-row">{rowLabel[row]}</td>
                 {draft.scenes.map(scene => {
                   const c = scene.cells[row]
                   const open = cell?.scene === scene.id && cell.row === row
-                  if (row === 'skin') return <td key={scene.id} className="her-faint">{c?.use.join('、') ?? (scene === draft.scenes[0] ? '在「皮肤」里选' : '沿用')}</td>
+                  if (row === 'skin') return <td key={scene.id} className="her-faint">{c?.use.join(t('、', ', ')) ?? (scene === draft.scenes[0] ? t('在「皮肤」里选', 'Select under Skin') : t('沿用', 'Inherit'))}</td>
                   return (
                     <td key={scene.id} className={`her-stage-cell${open ? ' on' : ''}`} onClick={() => { setCell(open ? undefined : { scene: scene.id, row }); setColumn(undefined) }}>
                       {c === undefined || c.use.length === 0
-                        ? <span className="her-faint">沿用</span>
-                        : <>{c.use.map(u => <span key={u} className={`her-chip${missingIn(view, row, u) ? ' bad' : ''}`}>{u.startsWith('pack:') ? `外形·${packName(view, u)}` : u}</span>)}{c.use.length > 1 && <span className="her-faint"> · {c.pick === 'random' ? '随机' : '轮换'}</span>}</>}
+                        ? <span className="her-faint">{t('沿用', 'Inherit')}</span>
+                        : <>{c.use.map(u => <span key={u} className={`her-chip${missingIn(view, row, u) ? ' bad' : ''}`}>{u.startsWith('pack:') ? `${t('外形·', 'Appearance: ')}${packName(view, u)}` : u}</span>)}{c.use.length > 1 && <span className="her-faint"> · {c.pick === 'random' ? t('随机', 'Random') : t('轮换', 'Rotate')}</span>}</>}
                     </td>
                   )
                 })}
@@ -216,7 +220,7 @@ export function StageEditor({ part = 'table', onLibrary, onGuide, sheet, onSheet
       {onLibrary !== undefined && (
         <button className="her-linkrow" onClick={onLibrary}>
           <Icon name="library" />
-          <span><b>素材库</b><small>格子里能选的图片、视频和 SVG，都在素材库里上传。</small></span>
+          <span><b>{t('素材库', 'Material Library')}</b><small>{t('格子里能选的图片、视频和 SVG，都在素材库里上传。', 'Upload the images, videos, and SVG files available in cells to the Material Library.')}</small></span>
           <Icon name="arrow" size={16} />
         </button>
       )}
@@ -235,13 +239,14 @@ function missingIn(view: StageView, row: Row, use: string): boolean {
 
 /** A small screen: the desktop behind, the pet in front, dsh on the right with her small picture on its chat box. */
 function Thumb({ view, stage, scene }: { view: StageView; stage: Stage; scene: Scene }) {
+  const t = useT()
   const first = stage.scenes[0]!
   const pick = (row: Row) => scene.cells[row]?.use[0] ?? first.cells[row]?.use[0]
   const show = (row: Exclude<Row, 'skin'>, className: string) => {
     const use = pick(row)
     if (use === undefined) return null
     // A whole look: its name on the desktop, her mark elsewhere (no picture of it here).
-    if (use.startsWith('pack:')) return row === 'desktop' ? <div className={`${className} her-thumb-text`}>{packName(view, use)}</div> : <div className="her-thumb-her">她</div>
+    if (use.startsWith('pack:')) return row === 'desktop' ? <div className={`${className} her-thumb-text`}>{packName(view, use)}</div> : <div className="her-thumb-her">{t('她', 'Her')}</div>
     const material = view.library[row].find(m => isMaterial(m, use))
     if (material === undefined) return null
     return material.kind === 'video'
@@ -265,6 +270,7 @@ const DEFAULT_PLACE: PetPlace = { x: 0.85, y: 1, height: 0.42 }
  * make her bigger or smaller. Kept as fractions of the screen (§3.9).
  */
 function BigStage({ view, stage, onPlace }: { view: StageView; stage: Stage; onPlace: (pet: PetPlace) => void }) {
+  const t = useT()
   const box = useRef<HTMLDivElement>(null)
   const saved = (stage.place as { pet?: PetPlace } | undefined)?.pet
   const [place, setPlace] = useState<PetPlace>(saved ?? DEFAULT_PLACE)
@@ -298,32 +304,35 @@ function BigStage({ view, stage, onPlace }: { view: StageView; stage: Stage; onP
   const heightPx = `${place.height * 100}%`
   return (
     <div className="her-card her-stage-panel">
-      <p className="her-muted">拖动她换位置，拉右上角的点改大小。保存后，她浮在最上层时就站在这里（换了屏幕也按比例放）。</p>
+      <p className="her-muted">{t('拖动她换位置，拉右上角的点改大小。保存后，她浮在最上层时就站在这里（换了屏幕也按比例放）。', 'Drag her to change position, or drag the upper-right handle to resize. After saving, she stands here when floating above other windows, scaled proportionally on different screens.')}</p>
       <div ref={box} className="her-bigstage">
         <Thumb view={view} stage={stage} scene={base} />
         <div className="her-bigpet" style={{ left: `${place.x * 100}%`, top: `${place.y * 100}%`, height: heightPx, aspectRatio: String(aspect) }} onPointerDown={e => drag(e, 'move')}>
-          <span>她</span>
+          <span>{t('她', 'Her')}</span>
           <i className="her-bigpet-size" onPointerDown={e => { e.stopPropagation(); drag(e, 'size') }} />
         </div>
       </div>
       <div className="her-row">
-        <span className="her-faint">位置：左右 {Math.round(place.x * 100)}%，脚在 {Math.round(place.y * 100)}%，高 {Math.round(place.height * 100)}% 屏幕</span>
-        <button className="her-btn small" onClick={() => { setPlace(DEFAULT_PLACE); onPlace(DEFAULT_PLACE) }}>回到右下角</button>
+        <span className="her-faint">{t(`位置：左右 ${Math.round(place.x * 100)}%，脚在 ${Math.round(place.y * 100)}%，高 ${Math.round(place.height * 100)}% 屏幕`, `Position: ${Math.round(place.x * 100)}% from the left, feet at ${Math.round(place.y * 100)}%, height ${Math.round(place.height * 100)}% of the screen`)}</span>
+        <button className="her-btn small" onClick={() => { setPlace(DEFAULT_PLACE); onPlace(DEFAULT_PLACE) }}>{t('回到右下角', 'Reset to lower-right corner')}</button>
       </div>
     </div>
   )
 }
 
 function Panel({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const t = useT()
   return (
     <div className="her-card her-stage-panel">
-      <div className="her-row"><h2 style={{ flex: 1, margin: 0 }}>{title}</h2><button className="her-btn small" onClick={onClose}>收起</button></div>
+      <div className="her-row"><h2 style={{ flex: 1, margin: 0 }}>{title}</h2><button className="her-btn small" onClick={onClose}>{t('收起', 'Collapse')}</button></div>
       {children}
     </div>
   )
 }
 
 function CellPicker({ view, row, scene, isBase, onChange, onClose }: { view: StageView; row: Exclude<Row, 'skin'>; scene: Scene; isBase: boolean; onChange: (cell: Cell | undefined) => void; onClose: () => void }) {
+  const t = useT()
+  const rowLabel = rowLabels(t)
   const cell = scene.cells[row]
   const used = cell?.use ?? []
   const toggle = (name: string) => {
@@ -333,26 +342,28 @@ function CellPicker({ view, row, scene, isBase, onChange, onClose }: { view: Sta
   const packs = view.packs.filter(p => (row === 'desktop' ? p.layer === 'scene' : row === 'pet' ? p.layer === 'overlay' : false))
   const materials = view.library[row]
   return (
-    <Panel title={`${scene.name} · ${ROW_LABEL[row]}`} onClose={onClose}>
-      {materials.length === 0 && packs.length === 0 && <p className="her-muted">{ROW_LABEL[row]}的素材库还是空的：先在下面上传。</p>}
+    <Panel title={`${scene.name} · ${rowLabel[row]}`} onClose={onClose}>
+      {materials.length === 0 && packs.length === 0 && <p className="her-muted">{t(`${rowLabel[row]}的素材库还是空的：先在下面上传。`, `The ${rowLabel[row].toLowerCase()} library is still empty: upload materials below first.`)}</p>}
       <div className="her-choices">
         {materials.map(m => <label key={m.name} className={`her-pick${used.includes(m.name) ? ' on' : ''}`}><input type="checkbox" checked={used.includes(m.name)} onChange={() => toggle(m.name)} /> {m.name}</label>)}
-        {packs.map(p => <label key={p.id} className={`her-pick${used.includes(`pack:${p.id}`) ? ' on' : ''}`} title="整套外形：说话、听、睡这些由它自己处理"><input type="checkbox" checked={used.includes(`pack:${p.id}`)} onChange={() => toggle(`pack:${p.id}`)} /> 外形·{p.name}</label>)}
-        {used.filter(u => missingIn(view, row, u)).map(u => <label key={u} className="her-pick on bad"><input type="checkbox" checked onChange={() => toggle(u)} /> {u}（不在了）</label>)}
+        {packs.map(p => <label key={p.id} className={`her-pick${used.includes(`pack:${p.id}`) ? ' on' : ''}`} title={t('整套外形：说话、听、睡这些由它自己处理', 'Complete appearance: the pack handles speaking, listening, sleeping, and other states')}><input type="checkbox" checked={used.includes(`pack:${p.id}`)} onChange={() => toggle(`pack:${p.id}`)} /> {t('外形·', 'Appearance: ')}{p.name}</label>)}
+        {used.filter(u => missingIn(view, row, u)).map(u => <label key={u} className="her-pick on bad"><input type="checkbox" checked onChange={() => toggle(u)} /> {u}{t('（不在了）', ' (missing)')}</label>)}
       </div>
       {used.length > 1 && (
         <div className="her-row">
-          <span className="her-muted">选了 {used.length} 个：</span>
-          <label><input type="radio" checked={cell?.pick !== 'random'} onChange={() => onChange({ ...cell!, pick: 'rotate' })} /> 轮换</label>
-          <label><input type="radio" checked={cell?.pick === 'random'} onChange={() => onChange({ ...cell!, pick: 'random' })} /> 随机</label>
+          <span className="her-muted">{t(`选了 ${used.length} 个：`, `${used.length} selected:`)}</span>
+          <label><input type="radio" checked={cell?.pick !== 'random'} onChange={() => onChange({ ...cell!, pick: 'rotate' })} /> {t('轮换', 'Rotate')}</label>
+          <label><input type="radio" checked={cell?.pick === 'random'} onChange={() => onChange({ ...cell!, pick: 'random' })} /> {t('随机', 'Random')}</label>
         </div>
       )}
-      <p className="her-faint">{isBase ? '"初始"里空着，这一行平时就什么都不显示。' : '一个都不选，就沿用下面一层的。'}</p>
+      <p className="her-faint">{isBase ? t('"初始"里空着，这一行平时就什么都不显示。', 'If "Initial" is empty, this row displays nothing by default.') : t('一个都不选，就沿用下面一层的。', 'If none are selected, this cell inherits from the next layer down.')}</p>
     </Panel>
   )
 }
 
 function ColumnEditor({ scene, index, count, onChange, onMove, onRemove, onClose }: { scene: Scene; index: number; count: number; onChange: (change: (scene: Scene) => void) => void; onMove: (step: number) => void; onRemove: () => void; onClose: () => void }) {
+  const t = useT()
+  const whenLabel = whenLabels(t)
   const [adding, setAdding] = useState<WhenKind>('she-chooses')
   const base = index === 0
   const whens = scene.when ?? []
@@ -360,66 +371,68 @@ function ColumnEditor({ scene, index, count, onChange, onMove, onRemove, onClose
   const fresh = (kind: WhenKind): When => kind === 'hours' ? { on: 'hours', hours: '22-7' } : kind === 'random' ? { on: 'random', everyMinutes: [10, 30] } : kind === 'touched' ? { on: 'touched' } : { on: kind } as When
   const hold = scene.hold
   return (
-    <Panel title={`列：${scene.name}`} onClose={onClose}>
+    <Panel title={`${t('列：', 'Column: ')}${scene.name}`} onClose={onClose}>
       <div className="her-row">
-        <label className="her-muted" style={{ width: 56 }}>名字</label>
+        <label className="her-muted" style={{ width: 56 }}>{t('名字', 'Name')}</label>
         <input className="her-input" style={{ flex: 1 }} value={scene.name} onChange={e => onChange(s => { s.name = e.target.value })} />
       </div>
       {!base && (
         <>
           <div className="her-row">
-            <label className="her-muted" style={{ width: 56 }}>说明</label>
-            <input className="her-input" style={{ flex: 1 }} value={scene.about ?? ''} placeholder="给她看的一句话，比如：陪你打麻将，手里摸着牌" onChange={e => onChange(s => { if (e.target.value === '') delete s.about; else s.about = e.target.value })} />
+            <label className="her-muted" style={{ width: 56 }}>{t('说明', 'Description')}</label>
+            <input className="her-input" style={{ flex: 1 }} value={scene.about ?? ''} placeholder={t('给她看的一句话，比如：陪你打麻将，手里摸着牌', 'A sentence for her, such as: playing mahjong with you, holding a tile')} onChange={e => onChange(s => { if (e.target.value === '') delete s.about; else s.about = e.target.value })} />
           </div>
-          <p className="her-muted" style={{ marginBottom: 4 }}>什么时候出现（满足任何一个就出现）：</p>
+          <p className="her-muted" style={{ marginBottom: 4 }}>{t('什么时候出现（满足任何一个就出现）：', 'When it appears (any one condition activates it):')}</p>
           {whens.map((when, i) => (
             <div key={i} className="her-row">
-              <span style={{ minWidth: 96 }}>{whenText(when)}</span>
-              {when.on === 'hours' && <input className="her-input" style={{ width: 90 }} value={when.hours} onChange={e => setWhen(whens.map((w, j) => j === i ? { on: 'hours', hours: e.target.value } : w))} title="比如 23-7（跨过半夜）" />}
+              <span style={{ minWidth: 96 }}>{whenText(when, t)}</span>
+              {when.on === 'hours' && <input className="her-input" style={{ width: 90 }} value={when.hours} onChange={e => setWhen(whens.map((w, j) => j === i ? { on: 'hours', hours: e.target.value } : w))} title={t('比如 23-7（跨过半夜）', 'For example, 23-7 (across midnight)')} />}
               {when.on === 'random' && <>
                 <input className="her-input" style={{ width: 60 }} type="number" min={1} value={when.everyMinutes[0]} onChange={e => setWhen(whens.map((w, j) => j === i ? { on: 'random', everyMinutes: [Number(e.target.value) || 1, when.everyMinutes[1]] } : w))} />
-                <span>到</span>
+                <span>{t('到', 'to')}</span>
                 <input className="her-input" style={{ width: 60 }} type="number" min={1} value={when.everyMinutes[1]} onChange={e => setWhen(whens.map((w, j) => j === i ? { on: 'random', everyMinutes: [when.everyMinutes[0], Number(e.target.value) || 1] } : w))} />
-                <span>分钟</span>
+                <span>{t('分钟', 'minutes')}</span>
               </>}
               {when.on === 'touched' && (
                 <select className="her-select" style={{ width: 'auto' }} value={when.part ?? ''} onChange={e => setWhen(whens.map((w, j) => j === i ? { on: 'touched', ...(e.target.value === '' ? {} : { part: e.target.value as 'head' | 'body' }) } : w))}>
-                  <option value="">头或身体</option><option value="head">头</option><option value="body">身体</option>
+                  <option value="">{t('头或身体', 'Head or body')}</option><option value="head">{t('头', 'Head')}</option><option value="body">{t('身体', 'Body')}</option>
                 </select>
               )}
-              <button className="her-btn small" onClick={() => setWhen(whens.filter((_, j) => j !== i))}>去掉</button>
+              <button className="her-btn small" onClick={() => setWhen(whens.filter((_, j) => j !== i))}>{t('去掉', 'Remove')}</button>
             </div>
           ))}
           <div className="her-row">
             <select className="her-select" style={{ width: 'auto' }} value={adding} onChange={e => setAdding(e.target.value as WhenKind)}>
-              {ADDABLE.map(k => <option key={k} value={k}>{WHEN_LABEL[k]}</option>)}
+              {ADDABLE.map(k => <option key={k} value={k}>{whenLabel[k]}</option>)}
             </select>
-            <button className="her-btn small" onClick={() => setWhen([...whens, fresh(adding)])}>加上</button>
+            <button className="her-btn small" onClick={() => setWhen([...whens, fresh(adding)])}>{t('加上', 'Add')}</button>
           </div>
           <div className="her-row">
-            <label className="her-muted" style={{ width: 56 }}>播多久</label>
+            <label className="her-muted" style={{ width: 56 }}>{t('播多久', 'Duration')}</label>
             <select className="her-select" style={{ width: 'auto' }} value={hold === 'once' ? 'once' : hold === 'while' || hold === undefined ? 'while' : 'minutes'} onChange={e => onChange(s => { s.hold = e.target.value === 'once' ? 'once' : e.target.value === 'while' ? 'while' : { minutes: 10 } })}>
-              <option value="once">播一遍就回去</option><option value="while">条件满足时一直在</option><option value="minutes">持续几分钟</option>
+              <option value="once">{t('播一遍就回去', 'Play once, then return')}</option><option value="while">{t('条件满足时一直在', 'While the condition is met')}</option><option value="minutes">{t('持续几分钟', 'For several minutes')}</option>
             </select>
-            {typeof hold === 'object' && <><input className="her-input" style={{ width: 70 }} type="number" min={1} value={hold.minutes} onChange={e => onChange(s => { s.hold = { minutes: Number(e.target.value) || 1 } })} /><span>分钟</span></>}
+            {typeof hold === 'object' && <><input className="her-input" style={{ width: 70 }} type="number" min={1} value={hold.minutes} onChange={e => onChange(s => { s.hold = { minutes: Number(e.target.value) || 1 } })} /><span>{t('分钟', 'minutes')}</span></>}
           </div>
           <div className="her-row">
-            <label><input type="checkbox" checked={scene.off === true} onChange={e => onChange(s => { if (e.target.checked) s.off = true; else delete s.off })} /> 暂时不用这一列</label>
+            <label><input type="checkbox" checked={scene.off === true} onChange={e => onChange(s => { if (e.target.checked) s.off = true; else delete s.off })} /> {t('暂时不用这一列', 'Disable this column for now')}</label>
             <span style={{ flex: 1 }} />
-            <button className="her-btn small" disabled={index <= 1} onClick={() => onMove(-1)}>← 左移</button>
-            <button className="her-btn small" disabled={index >= count - 1} onClick={() => onMove(1)}>右移 →</button>
-            <button className="her-btn small" onClick={() => { if (window.confirm(`删掉"${scene.name}"这一列？保存后才算数。`)) onRemove() }}>删掉这一列</button>
-            <button className="her-btn small her-ai" onClick={() => void openDesign(`编排里的「${scene.name}」这一列（id ${scene.id}）`)}>+AI</button>
+            <button className="her-btn small" disabled={index <= 1} onClick={() => onMove(-1)}>← {t('左移', 'Move left')}</button>
+            <button className="her-btn small" disabled={index >= count - 1} onClick={() => onMove(1)}>{t('右移', 'Move right')} →</button>
+            <button className="her-btn small" onClick={() => { if (window.confirm(t(`删掉"${scene.name}"这一列？保存后才算数。`, `Delete the "${scene.name}" column? The change takes effect only after saving.`))) onRemove() }}>{t('删掉这一列', 'Delete this column')}</button>
+            <button className="her-btn small her-ai" onClick={() => void openDesign(t(`编排里的「${scene.name}」这一列（id ${scene.id}）`, `The “${scene.name}” column in the choreography (id ${scene.id})`))}>+AI</button>
           </div>
-          <p className="her-faint">几个场景同时满足时：一下子的事（开口、被碰）＞她自己选的、你说了的＞持续的条件（时间段、你在不在）＞初始；同一层里右边的列优先。现在：{holdText(hold)}。</p>
+          <p className="her-faint">{t('几个场景同时满足时：一下子的事（开口、被碰）＞她自己选的、你说了的＞持续的条件（时间段、你在不在）＞初始；同一层里右边的列优先。现在：', 'When several scenes match: momentary events (speaking, touching) > her choices and your requests > ongoing conditions (time ranges, your presence) > Initial; columns farther right take priority within the same tier. Current duration: ')}{holdText(hold, t)}{t('。', '.')}</p>
         </>
       )}
-      {base && <p className="her-faint">"初始"是平时的样子，一直都在，别的列空着的格子都落到这里。</p>}
+      {base && <p className="her-faint">{t('"初始"是平时的样子，一直都在，别的列空着的格子都落到这里。', '"Initial" is the default appearance. It is always present, and empty cells in other columns fall back to it.')}</p>}
     </Panel>
   )
 }
 
 function LibraryRow({ row, view, stage, onView, sheet, onSheet }: { row: LibRow; view: StageView; stage: Stage; onView: (result: Awaited<ReturnType<typeof herApi.stageGet>>) => void; sheet?: string; onSheet?: (name: string | null) => void }) {
+  const t = useT()
+  const libLabel = libLabels(t)
   const [keying, setKeying] = useState<string>()
   const files = useRef<HTMLInputElement>(null)
   const folder = useRef<HTMLInputElement>(null)
@@ -439,7 +452,7 @@ function LibraryRow({ row, view, stage, onView, sheet, onSheet }: { row: LibRow;
   }
   const send = async (list: FileList | null) => {
     const chosen = [...(list ?? [])].filter(f => /\.(mp4|webm|mov|m4v|png|jpe?g|webp|gif|svg)$/i.test(f.name) && !f.name.startsWith('.'))
-    if (chosen.length === 0) return setError('没有能用的文件：素材库只收图片（png、jpg、webp、gif、svg）和视频（mp4、webm、mov）')
+    if (chosen.length === 0) return setError(t('没有能用的文件：素材库只收图片（png、jpg、webp、gif、svg）和视频（mp4、webm、mov）', 'No usable files: the Material Library accepts images (png, jpg, webp, gif, svg) and videos (mp4, webm, mov)'))
     setError(undefined)
     try {
       await uploadFiles(chosen, f => `/api/dsh-her/web/upload?library=${row}&path=${encodeURIComponent(f.name)}`, setProgress)
@@ -452,16 +465,16 @@ function LibraryRow({ row, view, stage, onView, sheet, onSheet }: { row: LibRow;
   return (
     <div className="her-card">
       <div className="her-row">
-        <h2 style={{ flex: 1, margin: 0 }}>{LIB_LABEL[row]}（{materials.length}）</h2>
-        <button className="her-btn small" onClick={() => files.current?.click()}>上传文件…</button>
-        <button className="her-btn small" onClick={() => folder.current?.click()}>上传文件夹…</button>
+        <h2 style={{ flex: 1, margin: 0 }}>{libLabel[row]}{t('（', ' (')}{materials.length}{t('）', ')')}</h2>
+        <button className="her-btn small" onClick={() => files.current?.click()}>{t('上传文件…', 'Upload files…')}</button>
+        <button className="her-btn small" onClick={() => folder.current?.click()}>{t('上传文件夹…', 'Upload folder…')}</button>
         <input ref={files} type="file" multiple accept="video/*,image/*,.svg" hidden onChange={e => { void send(e.target.files); e.target.value = '' }} />
         <input ref={folder} type="file" hidden {...{ webkitdirectory: '' }} onChange={e => { void send(e.target.files); e.target.value = '' }} />
       </div>
-      {progress !== undefined && <p className="her-muted">正在上传 {progress.file}（{Math.round(progress.done / Math.max(progress.total, 1) * 100)}%）</p>}
+      {progress !== undefined && <p className="her-muted">{t(`正在上传 ${progress.file}（${Math.round(progress.done / Math.max(progress.total, 1) * 100)}%）`, `Uploading ${progress.file} (${Math.round(progress.done / Math.max(progress.total, 1) * 100)}%)`)}</p>}
       {error !== undefined && <p className="her-danger">{error}</p>}
-      {row === 'sheet' && <p className="her-muted">她的正面、侧面、背面。它显示在「总览」里；做别的图和视频时，把它传给工具当参考，她才一直是同一个人。定妆照、表情表也可以放这儿存着。</p>}
-      {materials.length === 0 ? <p className="her-faint">还没有。</p> : (
+      {row === 'sheet' && <p className="her-muted">{t('她的正面、侧面、背面。它显示在「总览」里；做别的图和视频时，把它传给工具当参考，她才一直是同一个人。定妆照、表情表也可以放这儿存着。', 'Her front, side, and back. It appears in Overview; pass it to tools as a reference when creating other images and videos so she remains consistent. Character-design photos and expression sheets can also be stored here.')}</p>}
+      {materials.length === 0 ? <p className="her-faint">{t('还没有。', 'Nothing here yet.')}</p> : (
         <div className={`her-clips ${row}`}>
           {materials.map(m => {
             const used = usedIn(m)
@@ -471,25 +484,25 @@ function LibraryRow({ row, view, stage, onView, sheet, onSheet }: { row: LibRow;
                   ? <video src={fileUrl(row, m.name)} muted loop preload="metadata" playsInline onMouseEnter={e => void e.currentTarget.play().catch(() => {})} onMouseLeave={e => { e.currentTarget.pause(); e.currentTarget.currentTime = 0 }} />
                   : <img src={fileUrl(row, m.name)} alt={m.name} className="her-clip-img" />}
                 <div><b>{m.name}</b></div>
-                <div className="her-faint">{m.info === undefined ? '正在看规格…' : [m.info.width === undefined ? undefined : `${m.info.width}×${m.info.height}`, m.info.durationMs === undefined ? undefined : `${(m.info.durationMs / 1000).toFixed(1)} 秒`, m.info.alpha === true ? (m.files.length > 1 ? '透明背景（抠好的，原图也留着）' : '透明背景') : undefined].filter(Boolean).join(' · ')}</div>
-                <div className="her-faint">{row === 'sheet' ? (sheet === m.name ? <span className="her-tag ok">她的三视图</span> : '参考图') : used.length === 0 ? '还没用上' : `用在：${used.join('、')}`} · {(m.size / 1024 / 1024).toFixed(1)} MB</div>
+                <div className="her-faint">{m.info === undefined ? t('正在看规格…', 'Checking specifications…') : [m.info.width === undefined ? undefined : `${m.info.width}×${m.info.height}`, m.info.durationMs === undefined ? undefined : t(`${(m.info.durationMs / 1000).toFixed(1)} 秒`, `${(m.info.durationMs / 1000).toFixed(1)} s`), m.info.alpha === true ? (m.files.length > 1 ? t('透明背景（抠好的，原图也留着）', 'Transparent background (keyed; original retained)') : t('透明背景', 'Transparent background')) : undefined].filter(Boolean).join(' · ')}</div>
+                <div className="her-faint">{row === 'sheet' ? (sheet === m.name ? <span className="her-tag ok">{t('她的三视图', 'Her turnaround sheet')}</span> : t('参考图', 'Reference image')) : used.length === 0 ? t('还没用上', 'Not used yet') : t(`用在：${used.join('、')}`, `Used in: ${used.join(', ')}`)} · {(m.size / 1024 / 1024).toFixed(1)} MB</div>
                 {(m.warnings ?? []).map(w => <div key={w} className="her-warn" style={{ fontSize: 12 }}>⚠ {w}</div>)}
                 <div className="her-row">
                   <button className="her-btn small" onClick={() => {
-                    const to = window.prompt('新名字', m.name)
+                    const to = window.prompt(t('新名字', 'New name'), m.name)
                     if (to !== null && to.trim() !== '' && to.trim() !== m.name) void herApi.libraryRename(row, m.name, to.trim()).then(onView)
-                  }}>改名</button>
+                  }}>{t('改名', 'Rename')}</button>
                   {row === 'sheet' && m.kind === 'image' && onSheet !== undefined && (sheet === m.name
-                    ? <button className="her-btn small" onClick={() => onSheet(null)}>不用这张</button>
-                    : <button className="her-btn small primary" onClick={() => onSheet(m.name)}>设为她的三视图</button>)}
+                    ? <button className="her-btn small" onClick={() => onSheet(null)}>{t('不用这张', 'Do not use this image')}</button>
+                    : <button className="her-btn small primary" onClick={() => onSheet(m.name)}>{t('设为她的三视图', 'Set as her turnaround sheet')}</button>)}
                   {row !== 'sheet' && row !== 'desktop' && !m.file.endsWith('.svg') && m.info !== undefined && m.info.alpha !== true && (
-                    <button className="her-btn small" disabled={keying !== undefined} title="把纯色背景（绿幕、蓝幕、白底）去掉，另存一个带透明的；原来的留着" onClick={() => void keyOut(m.name)}>{keying === m.name ? '正在抠…' : '抠掉背景'}</button>
+                    <button className="her-btn small" disabled={keying !== undefined} title={t('把纯色背景（绿幕、蓝幕、白底）去掉，另存一个带透明的；原来的留着', 'Remove a solid-color background (green screen, blue screen, or white), and save a transparent copy while retaining the original')} onClick={() => void keyOut(m.name)}>{keying === m.name ? t('正在抠…', 'Removing background…') : t('抠掉背景', 'Remove background')}</button>
                   )}
-                  {m.file.endsWith('.svg') && <button className="her-btn small her-ai" title="让 dsh 的模型改这张图：比如把衣服换成墨绿色" onClick={() => void openDesign(`素材库 ${row} 里的「${m.name}」（${m.file}）`)}>+AI</button>}
-                  {m.file.endsWith('.svg') && <button className="her-btn small" onClick={() => void herApi.libraryUndo(row, m.name).then(r => onView(r))}>退回上一版</button>}
+                  {m.file.endsWith('.svg') && <button className="her-btn small her-ai" title={t('让 dsh 的模型改这张图：比如把衣服换成墨绿色', 'Ask the dsh model to edit this image, such as changing the clothes to dark green')} onClick={() => void openDesign(t(`素材库 ${row} 里的「${m.name}」（${m.file}）`, `${m.name} (${m.file}) in Material Library row ${row}`))}>+AI</button>}
+                  {m.file.endsWith('.svg') && <button className="her-btn small" onClick={() => void herApi.libraryUndo(row, m.name).then(r => onView(r))}>{t('退回上一版', 'Restore previous version')}</button>}
                   <button className="her-btn small" onClick={() => {
-                    if (window.confirm(`把"${m.name}"移出素材库？${used.length === 0 ? '' : `\n它用在：${used.join('、')}，那些格子会显示"不在了"。`}\n文件会放进 素材库/.removed，不会直接删掉。`)) void herApi.libraryRemove(row, m.name).then(onView)
-                  }}>移走</button>
+                    if (window.confirm(t(`把"${m.name}"移出素材库？${used.length === 0 ? '' : `\n它用在：${used.join('、')}，那些格子会显示"不在了"。`}\n文件会放进 素材库/.removed，不会直接删掉。`, `Remove "${m.name}" from the Material Library?${used.length === 0 ? '' : `\nIt is used in: ${used.join(', ')}. Those cells will show "missing".`}\nFiles will be moved to 素材库/.removed, not deleted permanently.`))) void herApi.libraryRemove(row, m.name).then(onView)
+                  }}>{t('移走', 'Remove')}</button>
                 </div>
               </div>
             )

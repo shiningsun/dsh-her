@@ -147,9 +147,9 @@ window.her = {
   menu: () => host()?.menu(),
   say: async text => (await post('/web/send', { message: { t: 'user.text', text } })) !== undefined,
   send: async (message: BodyMessage) => (await post('/web/send', { message })) !== undefined,
-  utterance: async (uttId, pcm, durationMs) => {
+  utterance: async (uttId, pcm, durationMs, ambient) => {
     try {
-      const res = await fetch(`${API}/web/utterance?uttId=${encodeURIComponent(uttId)}&durationMs=${durationMs}`, { method: 'POST', credentials: 'same-origin', body: pcm })
+      const res = await fetch(`${API}/web/utterance?uttId=${encodeURIComponent(uttId)}&durationMs=${durationMs}&ambient=${ambient ? 1 : 0}`, { method: 'POST', credentials: 'same-origin', body: pcm })
       return res.ok
     } catch {
       return false

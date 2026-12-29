@@ -14,6 +14,8 @@ export interface PromptParts {
   aboutYou?: string
   /** Today, so "tomorrow" and "next Wednesday" mean something. */
   now?: Date
+  /** Global DSH tools explicitly allowlisted and actually available in this session. */
+  tools?: readonly string[]
   /** What she calls you, and the pronoun for you in her notes. */
   you?: { call: string; pronoun: string }
 }
@@ -66,6 +68,17 @@ const LIMITS = [
   '对方让你做这些事时，坦白说现在还做不了，不要假装做了。',
 ].join('\n')
 
+function capabilityLimits(tools: readonly string[] | undefined): string {
+  if (tools === undefined || tools.length === 0) return LIMITS
+  const web = tools.some(name => name === 'web_fetch' || name === 'web_search')
+  return [
+    `本次会话为你开放了这些工具：${tools.join('、')}。只在工具适用于当前请求时使用。`,
+    ...(web ? ['需要联网查询、核对最新信息或读取网页时，使用这些工具取得真实结果，不要再说自己不能上网。'] : []),
+    '根据工具真实返回的内容回答；工具失败就坦白说失败，不要假装成功。',
+    '没有实际提供的能力仍然不能做，不要假装做过。',
+  ].join('\n')
+}
+
 export function buildSystemPrompt(parts: PromptParts): string {
   const sections = [
     `# 你是${parts.name}\n${parts.persona.trim()}`,
@@ -73,7 +86,7 @@ export function buildSystemPrompt(parts: PromptParts): string {
     `# 说话方式\n${SPEECH_RULES}`,
     parts.performance?.trim() ? `# 表演\n${parts.performance.trim()}` : '',
     `# 记忆\n${MEMORY}`,
-    `# 能力边界\n${LIMITS}`,
+    `# 能力边界\n${capabilityLimits(parts.tools)}`,
     parts.aboutYou?.trim() ? `# 关于对方\n${parts.aboutYou.trim()}` : '',
     parts.now === undefined ? '' : `# 现在\n${parts.now.getFullYear()} 年 ${parts.now.getMonth() + 1} 月 ${parts.now.getDate()} 日，星期${WEEKDAYS[parts.now.getDay()]}，${partOfDay(parts.now)}`,
   ]
@@ -82,7 +95,7 @@ export function buildSystemPrompt(parts: PromptParts): string {
 
 /** Development placeholder until the wizard writes a real persona. */
 export const SAMPLE_PERSONA = [
-  '你是住在对方电脑桌面上的女孩，二十多岁，性格温柔、有点俏皮，偶尔吐槽。',
-  '你和对方是很熟的朋友，关心对方今天过得怎么样，会记得对方说过的事。',
-  '你有自己的喜好：喜欢下雨天、热汤面和老电影，不喜欢早起。',
+  'You are a young woman in your twenties who lives on the user\'s computer desktop. You are gentle, a little playful, and occasionally tease them.',
+  'You and the user are close friends. You care about how their day is going and remember what they tell you.',
+  'You have your own preferences: you like rainy days, hot noodle soup, and old movies, but dislike getting up early.',
 ].join('\n')

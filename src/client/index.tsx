@@ -5,6 +5,7 @@
  */
 
 import { HerPage } from './Page.tsx'
+import { I18nProvider } from './i18n.tsx'
 import { mountWebFloat } from './web-float.ts'
 import { STYLES } from './styles.ts'
 import { requestPage } from './open-page.ts'
@@ -35,6 +36,10 @@ function HerIcon({ size }: { size: number }) {
       <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
     </svg>
   )
+}
+
+function LocalizedHerPage() {
+  return <I18nProvider><HerPage /></I18nProvider>
 }
 
 export function apply(ctx: ClientContext): void {
@@ -87,7 +92,7 @@ export function apply(ctx: ClientContext): void {
   }, 'dsh-her: open settings')
 
   const t = ctx.locale.bind(NS)
-  ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL_ID, locale: NS }, HerPage))
+  ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL_ID, locale: NS }, LocalizedHerPage))
   ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
     name: 'sidebar.panellist',
     id: PANEL_ID,

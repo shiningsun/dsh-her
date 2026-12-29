@@ -1,77 +1,77 @@
-# 视频身体：Electron 实现要点（P1）
+# Video Body: Electron Implementation Notes (P1)
 
 ---
 
-## 1. 程序形态
+## 1. Application Form
 
-- **独立的桌面程序**："dsh-her 身体"。用 electron-builder 打包，大约 100–150 MB。
-- **安装**：插件第一次启用时，在向导里一键下载（从 GitHub Releases 下载，并校验 sha256）；也可以手动下载安装。
-- **启动**：插件启动时如果发现身体没在运行，就把它拉起来。**dsh 关掉后身体不退出**，她会去睡觉，等 dsh 回来。可选"开机自启"。
-- **版本**：身体和大脑通过协议版本号核对。身体太旧时，向导提示一键更新。
+- **Independent desktop application**: "dsh-her Body". Packaged with electron-builder, approximately 100–150 MB.
+- **Installation**: downloaded with one click from the wizard when the plugin is first enabled (downloaded from GitHub Releases and verified against sha256); manual download and installation are also supported.
+- **Startup**: when the plugin starts, it launches the body if it is not running. **The body does not exit when dsh shuts down**; she goes to sleep and waits for dsh to return. Optional "Launch at Login" support.
+- **Versions**: the body and brain verify their protocol version numbers. If the body is too old, the wizard offers a one-click update.
 
 ---
 
-## 2. 三种窗口模式
+## 2. Three Window Modes
 
-| 模式 | mac | Windows | 能不能点她 |
+| Mode | macOS | Windows | Can you click her? |
 |---|---|---|---|
-| **最上层（桌宠）** | 透明、无边框窗口，`setAlwaysOnTop(true, 'floating')`，所有桌面空间都显示 | 透明、无边框、置顶窗口 | ✅ |
-| **住在壁纸里** | **Electron 自带的 `type: 'desktop'` 窗口**：位于桌面层级，在图标下面，不需要原生插件 | **WorkerW 方案**：把窗口挂到桌面图标后面的那层窗口下面。用 `koffi` 直接调用 user32，不需要编译原生模块。要兼容 Windows 11 24H2 改过的窗口结构；Lively Wallpaper 已适配 24H2，可以参考它的做法（它是 GPL 协议，只参考思路，不复制代码） | ❌（壁纸层收不到鼠标） |
-| **普通窗口** | 普通窗口 | 普通窗口 | ✅（用于调试，也是兜底） |
+| **Always on Top (Desktop Pet)** | Transparent, frameless window using `setAlwaysOnTop(true, 'floating')`, visible in all desktop spaces | Transparent, frameless, always-on-top window | ✅ |
+| **Lives in the Wallpaper** | **Electron's built-in `type: 'desktop'` window**: sits at the desktop level below the icons, with no native plugin required | **WorkerW approach**: attach the window below the window layer behind the desktop icons. Uses `koffi` to call user32 directly, so no native module needs to be compiled. Must accommodate the window-structure changes in Windows 11 24H2; Lively Wallpaper already supports 24H2 and can be used as a reference (it is GPL-licensed, so only its approach is consulted, not its code) | ❌ (the wallpaper layer cannot receive mouse input) |
+| **Regular Window** | Regular window | Regular window | ✅ (used for debugging and as a fallback) |
 
-**壁纸层"只能看不能点"是两个系统共同的限制**，所以这样设计交互：
-- 全局快捷键（默认 `⌃⌥空格` / `Ctrl+Alt+空格`，可以改；`Alt+空格` 在 Windows 上是系统窗口菜单，不能用）：按一下说一句。Electron 的全局快捷键收不到"松开"，做不了"按住说话"。
-- 菜单栏 / 托盘图标：叫她、静音、切换模式。
-- 打字：壁纸窗口收不到键盘，所以菜单里的"打字和她说"弹一个单独的小输入框，她留在壁纸里，放置方式不变（2026-11-01 改；之前会切到最上层且不会回来）。
+**The wallpaper layer is visible but not clickable on both operating systems**, so interaction is designed as follows:
+- Global shortcut (default `⌃⌥Space` / `Ctrl+Alt+Space`, configurable; `Alt+Space` opens the system window menu on Windows and cannot be used): press once to say one message. Electron global shortcuts do not detect key release, so they cannot support "hold to talk".
+- Menu bar / tray icon: call her, mute her, and switch modes.
+- Typing: the wallpaper window cannot receive keyboard input, so "Type to Her" in the menu opens a separate small input field. She remains in the wallpaper with the same placement (changed 2026-11-01; previously, this switched to always-on-top mode and did not switch back).
 
-Windows 版先确认壁纸窗口已挂在桌面图标后面，再显示它。挂载失败时，壁纸窗口保持隐藏，语音和已开启的桌宠继续工作。「总览」里的「重试」会重新查找桌面图层。
-
----
-
-## 3. 点击穿透（最上层模式）
-
-- 窗口默认"鼠标穿透"：`setIgnoreMouseEvents(true, { forward: true })`，穿透的同时仍然能收到鼠标移动事件。
-- 鼠标移动时，用导入时预先算好的点击遮罩判断是否在她身上：
-  - 在她身上：关闭穿透，可以点、可以拖。
-  - 离开她：重新打开穿透。
-- **不需要屏幕录制权限**。her-mac 当时依赖这个权限，现在用不到了。
+On Windows, the wallpaper window is shown only after confirming that it has been attached behind the desktop icons. If attachment fails, the wallpaper window stays hidden, while voice and any desktop pets that are already enabled keep working. "Retry" in "Overview" searches for the desktop layer again.
 
 ---
 
-## 4. 播放
+## 3. Click-Through (Always-on-Top Mode)
 
-- 两个 `<video>` 交替播放。硬切时用 `requestVideoFrameCallback` 对齐帧边界，交叉淡化时用 CSS 透明度渐变。
-- 桌宠包在导入时就转成"上下叠放的 H.264"（上半彩色、下半遮罩），硬件解码后用 WebGL 合成，运行时不做抠像。M0 实测比 VP9 透明视频省约 40% CPU。
-- 声音：用 Web Audio 播放每一句音频，同时计算音量，给需要口型的外形使用。
-- 字幕：桌宠模式下显示在她头顶附近；壁纸模式显示在壁纸层里，位置跟随素材里预留的位置（比如左侧居中）。
-
----
-
-## 5. 省电
-
-- **待机时降低帧率**：视频本身每秒 16–24 帧，界面层没有变化时不重绘。
-- **自动暂停**：检测到全屏程序、锁屏、显示器休眠、壁纸被其他窗口完全挡住时暂停。
-- **笔记本用电池时**：长时间没有互动就停在一帧上，有互动再恢复。
-- **目标**：Apple Silicon 上待机 CPU 低于 3%。P0 就要实测这个数字。
+- The window ignores the mouse by default: `setIgnoreMouseEvents(true, { forward: true })`, allowing clicks to pass through while still receiving mouse-move events.
+- As the mouse moves, use the click mask precomputed during import to determine whether the pointer is over her:
+  - Over her: disable click-through so she can be clicked and dragged.
+  - Away from her: re-enable click-through.
+- **No screen-recording permission is required**. her-mac previously depended on that permission, but it is no longer needed.
 
 ---
 
-## 6. 麦克风
+## 4. Playback
 
-- 默认**按一下快捷键说一句**（说完自动结束），可以切换成"一直在听"。
-- 麦克风开着时，托盘图标和她身边都有指示。
-- mac：Info.plist 写明麦克风用途；**签名必须稳定**，否则 mac 记不住你给过的麦克风权限（her-mac 踩过的坑）。
-
----
-
-## 7. 签名与分发
-
-- **mac**：用 Developer ID 签名并公证（notarize），否则用户双击会被系统拦截。
-- **Windows**：P1 先不签名，用户会看到 SmartScreen 的"未知发布者"提示，向导里提前说明；以后再加代码签名。
+- Two `<video>` elements play alternately. Use `requestVideoFrameCallback` to align hard cuts to frame boundaries, and CSS opacity transitions for crossfades.
+- Desktop-pet packs are converted during import to "vertically stacked H.264" (color on top, mask on the bottom). After hardware decoding, WebGL composites the result; no chroma keying is performed at runtime. M0 measurements showed approximately 40% lower CPU usage than VP9 transparent video.
+- Audio: Web Audio plays each sentence and calculates its volume for avatars that need lip sync.
+- Subtitles: displayed near the top of her head in desktop-pet mode; displayed within the wallpaper layer in wallpaper mode, at the position reserved in the asset (for example, vertically centered on the left).
 
 ---
 
-## 8. 多显示器、多角色
+## 5. Power Savings
 
-- 每个角色一个窗口，可以放在任意显示器上，位置按显示器分别记住。
-- 屏幕缩放（DPI）变化时，按 `foot`（脚底位置）重新对齐站位。
+- **Lower the frame rate while idle**: the source video runs at 16–24 fps, and the UI layer is not redrawn when nothing changes.
+- **Pause automatically**: pause when a full-screen app is detected, the screen is locked, the display sleeps, or another window completely covers the wallpaper.
+- **On laptop battery power**: freeze on one frame after a long period without interaction, then resume when interaction occurs.
+- **Target**: idle CPU usage below 3% on Apple Silicon. This number must be measured in P0.
+
+---
+
+## 6. Microphone
+
+- The default is **press the shortcut once to say one message** (stops automatically when you finish); this can be switched to "Always Listening".
+- While the microphone is on, indicators appear both in the tray icon and next to her.
+- macOS: declare the microphone usage purpose in Info.plist; **the signature must remain stable**, or macOS will not remember previously granted microphone permission (a problem her-mac encountered).
+
+---
+
+## 7. Signing and Distribution
+
+- **macOS**: sign with a Developer ID and notarize; otherwise, the operating system blocks the app when the user double-clicks it.
+- **Windows**: unsigned in P1, so users will see SmartScreen's "Unknown Publisher" warning; explain this in advance in the wizard and add code signing later.
+
+---
+
+## 8. Multiple Displays and Characters
+
+- Each character has one window, which can be placed on any display; positions are remembered separately for each display.
+- When display scaling (DPI) changes, realign her standing position using `foot` (the position of her feet).

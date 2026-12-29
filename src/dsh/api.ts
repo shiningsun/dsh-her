@@ -92,6 +92,7 @@ import type { ReportLine } from './import-status.ts'
 import type { LookProject, WorkshopCard } from '../core/workshop.ts'
 import type { ProjectStatus } from './workshop.ts'
 import type { InstallState, ManualInstall } from './body-install.ts'
+import type { WakeSettings } from '../core/wake.ts'
 import type { MingStatus } from '../voice/ming.ts'
 import type { MingSettings, OwnVoice } from '../voice/ming-voices.ts'
 
@@ -111,6 +112,10 @@ export interface StateView {
   character: Character
   /** The model she uses now; `chosen` = picked on the "她" page (else the config's or DSH's default). */
   model: { provider: string; model: string; effort?: string; chosen: boolean } | null
+  /** The wake word; `ignored`: the last thing heard without it. */
+  wake: WakeSettings & { ignored?: string }
+  /** Configured and currently effective global tool allowlist. */
+  tools: { allow: string[]; effective: string[]; available: string[]; canEdit: boolean }
   /** status: listening (local recognition); speaking: the service of her voice; ming: the local Ming voice and her own voices. */
   voice: {
     status: string
@@ -177,6 +182,8 @@ export interface StateView {
 
 export interface ApiRuntime {
   state(): StateView
+  /** Persist the global tool allowlist through DSH's configuration editor. */
+  toolsSet(allow: string[]): void
   saveCharacter(patch: Partial<Character>): Character
   expandPersona(input: { name: string; idea: string; callYou: string; pronoun: string }): Promise<string>
   tryPersona(input: { name: string; persona: string; callYou: string; pronoun: string; history: Array<{ who: 'you' | 'her'; text: string }>; message: string }): Promise<string>
@@ -289,6 +296,7 @@ export interface ApiRuntime {
   workshopRemove(id: string): string
   /** 纯聊模式: her scenes to go round, and her figure. */
   chatScenes(): { name: string; scenes: ShowMedia[]; pet?: ShowMedia }
+  wakeSet(change: Partial<WakeSettings>): void
   placesSet(change: { wallpaper?: boolean; overlay?: boolean; web?: boolean; webAlways?: boolean; avatar?: boolean; tray?: boolean; holdKey?: boolean; petScale?: number }): void
   webSetMode(mode: WebMode): void
   /** The newest plugin on npm, for hosts without dshmarket (which otherwise answers this). */
@@ -370,6 +378,10 @@ export function apiHandlers(rt: ApiRuntime): Record<string, Handler> {
   const withState = (extra: Record<string, unknown> = {}) => ({ ...extra, state: rt.state() })
   return {
     '/state': async () => withState(),
+    '/tools/set': async body => {
+      await rt.toolsSet(Array.isArray(body.allow) ? body.allow : [])
+      return withState()
+    },
     '/character': async body => {
       const patch: Partial<Character> = {}
       if (body.name !== undefined) patch.name = str(body.name, '名字').trim()
@@ -611,6 +623,15 @@ export function apiHandlers(rt: ApiRuntime): Record<string, Handler> {
     },
     '/web/veil': async body => {
       rt.webSetVeil({ ...(typeof body.dim === 'number' ? { dim: body.dim } : {}), ...(typeof body.blur === 'number' ? { blur: body.blur } : {}) })
+      return withState()
+    },
+    '/wake': async body => {
+      const change: Partial<WakeSettings> = {}
+      if (typeof body.enabled === 'boolean') change.enabled = body.enabled
+      if (typeof body.phrase === 'string') change.phrase = body.phrase
+      if (Array.isArray(body.also)) change.also = body.also.filter((s): s is string => typeof s === 'string')
+      if (typeof body.followUpSeconds === 'number') change.followUpSeconds = body.followUpSeconds
+      rt.wakeSet(change)
       return withState()
     },
     '/places': async body => {

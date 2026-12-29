@@ -1,13 +1,13 @@
-## 改了什么
+## What Changed
 
-<!-- 一两句话。修的是哪个 issue，就写 Fixes #编号 -->
+<!-- One or two sentences. If this fixes an issue, write Fixes #number. -->
 
-## 为什么
+## Why
 
-## 怎么测的
+## How It Was Tested
 
-- [ ] `npm run typecheck`、`npm test` 都过了
-- [ ] 改了界面：在 dsh 的「她」页面看过，手机宽度也看过（截图贴在这里，不要放进仓库）
-- [ ] 改了桌面程序：在 macOS 或 Windows 上跑过
+- [ ] `npm run typecheck` and `npm test` both pass
+- [ ] UI changes: checked on DSH's **Her** page and at mobile width (attach screenshots here; do not commit them to the repository)
+- [ ] Desktop application changes: tested on macOS or Windows
 
-<!-- 仓库只放代码：图片、视频、声音、模型都不进仓库。谢谢！ -->
+<!-- The repository contains code only: do not add images, videos, audio, or models. Thank you! -->

@@ -1,77 +1,77 @@
-# Windows 适配（0.3.0 发布；0.3.1 修了下载；0.3.2 能用下载软件）
+# Windows Support (released in 0.3.0; downloads fixed in 0.3.1; download-manager support in 0.3.2)
 
-> 之前 Windows 只写了一部分代码，从没跑过：插件能装进 Windows 版 dsh，但不会给 Windows 装身体，她出不来。这一轮把缺的补上，由 GitHub 的 Windows 机器自动打包、试启动；真正的显示、壁纸、麦克风要在你的 Win11 上测。
+> Previously, only part of the Windows code had been written, and it had never run: the plugin could be installed into the Windows version of dsh, but it did not install the body for Windows, so she could not appear. This round fills in the missing pieces, with GitHub's Windows machines automatically building the package and testing startup. Actual rendering, wallpaper integration, and microphone behavior still need to be tested on your Win11 machine.
 
-## 改了什么
+## What Changed
 
-| 部分 | 改动 |
+| Area | Change |
 |---|---|
-| 身体打包（`body/scripts/package.mjs`） | 在 Windows 上打包：Electron 的文件夹改名为 `dsh-her`，`electron.exe` 改成 `dsh-her.exe`；身体代码放 `resources\app`，带上壁纸层要用的 koffi（Windows 版）；`ffmpeg.exe` 放 `resources`；用 rcedit 写上名字"她"和图标；打成 `dsh-her-body-<版本>-win32-x64.zip` |
-| 图标 | 紫色圆加白色爱心，用代码画（`body/shared/icon.ts`、`body/scripts/ico.mjs`），仓库里没有图片。Windows 托盘以前是空图标（看不见），现在用它；exe 图标也是它 |
-| ffmpeg | Windows 用 BtbN 的 **LGPL** 静态版 8.1，下载后按它发布里的校验值核对 |
-| 插件下载安装身体（`src/dsh/body-install.ts`） | Windows 用系统自带的 `tar.exe` 解压 zip，启动 `dsh-her\dsh-her.exe`；旧版本的文件被占用时先留着，下次再删 |
-| 解压 | 一律用 `C:\Windows\System32\tar.exe`：装了 Git 的电脑上，PATH 里的 `tar` 是 GNU tar，会把 `C:\…` 当成远程地址而失败（语音模型、uv、身体都受影响） |
-| 启动身体 | 不弹黑色窗口（`windowsHide`） |
-| `--smoke` | 身体加了一个检查开关：正常启动，窗口加载好就打印一行并退出（失败退出码 1） |
-| 自动检查（`.github/workflows/ci.yml`） | 每次推送：插件的类型检查和单元测试在 Linux、Windows、macOS 上各跑一遍；检查 Windows 自带的 tar 能不能解 `.tar.bz2`（语音识别模型是这个格式）；在 Windows 上打身体的包、解压、`--smoke` 启动一次；包作为构建产物保留 |
+| Body packaging (`body/scripts/package.mjs`) | Package on Windows: rename the Electron folder to `dsh-her` and `electron.exe` to `dsh-her.exe`; place the body code in `resources\app` and include koffi (Windows version) for the wallpaper layer; put `ffmpeg.exe` in `resources`; use rcedit to set the name to "Her" and add the icon; create `dsh-her-body-<版本>-win32-x64.zip` |
+| Icon | A purple circle with a white heart, drawn in code (`body/shared/icon.ts`, `body/scripts/ico.mjs`); there are no image files in the repository. The Windows tray previously had an empty (invisible) icon and now uses this one; the exe uses it too |
+| ffmpeg | Windows uses BtbN's **LGPL** static build 8.1, verified against the checksums in its release after download |
+| Plugin downloading and installing the body (`src/dsh/body-install.ts`) | On Windows, extract the zip with the operating system's built-in `tar.exe` and start `dsh-her\dsh-her.exe`; if files from an old version are locked, leave them in place and delete them next time |
+| Extraction | Always use `C:\Windows\System32\tar.exe`: on machines with Git installed, `tar` in PATH is GNU tar, which interprets `C:\…` as a remote address and fails (affecting the speech-recognition model, uv, and the body) |
+| Body startup | Do not display a black console window (`windowsHide`) |
+| `--smoke` | Added a check switch to the body: start normally, print one line once the window has loaded, then exit (exit code 1 on failure) |
+| Automated checks (`.github/workflows/ci.yml`) | On every push: run the plugin's type checks and unit tests on Linux, Windows, and macOS; verify that Windows' built-in tar can extract `.tar.bz2` (the speech-recognition model uses this format); build and extract the body package on Windows and start it once with `--smoke`; retain the package as a build artifact |
 
-**本机 Ming** 在 x64 的 Windows 上用 audio.cpp 版（见 [Ming跨平台.md](Ming跨平台.md)）：装好后自动比较显卡（Vulkan）和 CPU 哪个快，有 NVIDIA 显卡还可以再下 CUDA 版试试。ARM 的 Windows 暂不支持。克隆声音时读录音用 ffmpeg（桌面版的她自带一个）。
+**Local Ming** uses the audio.cpp version on x64 Windows (see [Ming Cross-Platform](Ming跨平台.md)): after installation, it automatically benchmarks the GPU (Vulkan) against the CPU and selects the faster option. Users with an NVIDIA GPU can also download and try the CUDA version. Windows on ARM is not currently supported. Cloning a voice uses ffmpeg to read recordings (the desktop version includes it).
 
-## 网络：GitHub 连不上时（0.3.1）
+## Networking: When GitHub Is Unreachable (0.3.1)
 
-Win11 上第一次"下载安装身体"报 `fetch failed`：插件连 GitHub 时网络就断了。常见的两种情况：电脑靠代理软件（Clash 等）上 GitHub，浏览器走系统代理，但插件用的 Node 的 fetch 不管系统代理；或者 GitHub 的下载服务器直连被重置。改成：
+The first "Download and Install Body" attempt on Win11 reported `fetch failed`: the plugin's network connection to GitHub was dropping. There are two common causes: the computer relies on proxy software (such as Clash) to access GitHub, and the browser uses the system proxy while the Node fetch used by the plugin ignores it; or the direct connection to GitHub's download servers is reset. The changes are:
 
-- **走系统代理**：在 DSH 桌面版里，下载用 Electron 的网络（和浏览器一样跟着系统代理）。命令行版 dsh 还是 Node 的 fetch。
-- **自动换镜像**：GitHub 连不上时，依次试 `body.mirrors` 里的镜像（默认 `https://ghfast.top/`、`https://gh-proxy.com/`，插件设置里可以改，清空就只用 GitHub）。身体的 zip、语音识别模型、uv、Ming 模型都这样下。
-- **镜像不可信，所以都要校验**：经过镜像的每个文件都按事先知道的大小和 SHA-256 核对（这一版给语音识别模型也补上了校验值）。核对用的 `body-latest.json` 只从 GitHub 本身读，不走镜像；GitHub 读不到时，用发布 npm 时放进包里的那一份（`lib/body-release.json`，发布前由 `scripts/embed-body-release.mjs` 从这一版的 GitHub Release 取来），npm 在国内有镜像，读得到。
-- **报错说人话**：比如"连不上 github.com（连接被拒绝或被重置）。如果你平时通过代理上 GitHub，打开代理软件的'系统代理'再试……"，不再是 `fetch failed`。
+- **Use the system proxy**: in the DSH desktop app, downloads use Electron's networking stack, which follows the system proxy just like the browser. The command-line version of dsh still uses Node's fetch.
+- **Automatically switch mirrors**: when GitHub is unreachable, try the mirrors in `body.mirrors` in order (defaults: `https://ghfast.top/` and `https://gh-proxy.com/`; these can be changed in the plugin settings, and clearing the list uses GitHub only). This applies to the body zip, speech-recognition model, uv, and Ming models.
+- **Mirrors are untrusted, so verify every file**: every file downloaded through a mirror is checked against a previously known size and SHA-256 (this version also adds checksums for the speech-recognition model). The `body-latest.json` used for verification is read only from GitHub itself, never through a mirror. If GitHub is unreadable, use the copy embedded in the npm package at publication time (`lib/body-release.json`, obtained from this version's GitHub Release before publication by `scripts/embed-body-release.mjs`); npm has mirrors in mainland China and remains accessible.
+- **Human-readable errors**: for example, "Could not connect to github.com (the connection was refused or reset). If you normally access GitHub through a proxy, enable 'System Proxy' in your proxy software and try again…", instead of `fetch failed`.
 
-## 下载太慢：用下载软件（0.3.2）
+## Slow Downloads: Use a Download Manager (0.3.2)
 
-「她」页面现在有两个按钮："直接下载安装"和"用下载软件下载"。直接下载时也能取消，或者点"太慢？换成用下载软件下载"。
+The "Her" page now has two buttons: "Direct Download and Install" and "Download with a Download Manager". A direct download can also be canceled, or you can click "Too slow? Switch to a download manager".
 
-1. **复制下载链接**：GitHub 原地址和每个镜像各一条，放进迅雷、IDM 或浏览器，哪个快用哪个。
-2. **放到文件夹**：`%USERPROFILE%\.dsh-her\body\download`（Mac：`~/.dsh-her/body/download`），不用解压。页面上有"复制路径""打开文件夹"。文件名被下载软件改了也没关系，大小对就能认出来。
-3. **点"安装下载好的文件"**：页面每 3 秒看一次文件到了没有，没下完会写"还不完整"。插件核对大小和 SHA-256，解压，自动启动。校验不对的文件不会安装，也不会被删掉。
+1. **Copy a download link**: one for the original GitHub address and one for each mirror. Paste them into Xunlei, IDM, or a browser and use whichever is fastest.
+2. **Place the file in the folder**: `%USERPROFILE%\.dsh-her\body\download` (Mac: `~/.dsh-her/body/download`), without extracting it. The page has "Copy Path" and "Open Folder" buttons. It does not matter if the download manager renames the file; it can be recognized by its size.
+3. **Click "Install Downloaded File"**: the page checks every 3 seconds whether the file has arrived and displays "Not complete yet" until the download finishes. The plugin verifies its size and SHA-256, extracts it, and starts automatically. A file that fails verification is neither installed nor deleted.
 
-不用自己运行：以后 dsh 启动时会自动启动她。装好的程序在 `%USERPROFILE%\.dsh-her\body\<版本>\dsh-her\dsh-her.exe`，想手动打开也可以直接运行。
+No manual launch is needed: dsh will start her automatically from then on. The installed program is at `%USERPROFILE%\.dsh-her\body\<版本>\dsh-her\dsh-her.exe`; you can also run it directly if you want to open it manually.
 
-## 页面顶部的版本和更新（0.3.2）
+## Versions and Updates at the Top of the Page (0.3.2)
 
-「她」页面最上面一行显示插件和身体的版本，以及"检查更新"：
+The top row of the "Her" page shows the plugin and body versions, together with "Check for Updates":
 
-- **插件**走 dshmarket 的公开更新接口（`/dsh-market/api/v1`）：检查、更新、进度、失败原因都由它负责，它会核对装上的版本对不对，不对就退回。更新后提示重启。
-- **没装 dshmarket**：大脑自己问 npm（连不上时问 npmmirror），有新版本就显示要运行的命令 `dsh plugin add dsh-her@latest`。
-- **身体**：后台下载、校验、安装，装好后显示"重启身体"。
-- **链接到代码仓库的插件**（开发）：显示"开发版"，不更新。
+- **The plugin** uses dshmarket's public update API (`/dsh-market/api/v1`): it handles checking, updating, progress, and failure reasons, verifies that the installed version is correct, and rolls back if it is not. It prompts for a restart after an update.
+- **Without dshmarket**: the brain queries npm itself (or npmmirror if npm is unreachable) and, if a newer version exists, displays the command to run: `dsh plugin add dsh-her@latest`.
+- **The body**: downloads, verifies, and installs in the background, then displays "Restart Body".
+- **Plugins linked to a code repository** (development): display "Development Build" and are not updated.
 
-## 发布时怎么带上 Windows 版
+## Including the Windows Version in a Release
 
-1. 推送后等 GitHub Actions 的 `ci` 跑完，从 `body-windows` 下载产物（zip 和它的 `body-latest.json`）。
-2. 在 Mac 上照常 `npm run package` 打 Mac 版。
-3. 把两份 `body-latest.json` 的 `assets` 合在一起（同一个版本号），和两个 zip 一起传到 Release。
+1. After pushing, wait for the GitHub Actions `ci` run to finish and download the artifacts from `body-windows` (the zip and its `body-latest.json`).
+2. On a Mac, run `npm run package` as usual to build the Mac version.
+3. Merge the `assets` arrays from the two `body-latest.json` files (for the same version number), and upload the merged file together with both zips to the Release.
 
-## 在你的 Win11 上要测的
+## What to Test on Your Win11 Machine
 
-先装 Windows 版 DSH 桌面版，再装插件 `dsh-her`（带 Windows 身体的版本发布以后），然后：
+Install the Windows version of the DSH desktop app first, then install the `dsh-her` plugin (after a version containing the Windows body has been released), and then:
 
-| # | 测什么 | 怎么看对不对 |
+| # | What to test | How to verify it |
 |---|---|---|
-| 1 | 「她」页面 → 下载安装身体 | 进度走完，自动启动；右下角托盘出现紫色爱心图标 |
-| 2 | 她出现在桌面上 | 背景透明、能拖动；点她身上能点到，点空白处能点到后面的窗口 |
-| 3 | 麦克风 | 按 Ctrl+Alt+空格 说话，「她 → 概况」里出现"最近听到"。听不到的话：设置 → 隐私和安全性 → 麦克风 → 允许桌面应用访问 |
-| 4 | 第一次听你说话 | 自动下载识别模型（约 170 MB）并解压成功，之后能识别 |
-| 5 | Edge 声音 | 第一次自动准备语音组件（一两分钟），之后她能出声 |
-| 6 | 住在壁纸里 | 在「总览」或托盘菜单切换，壁纸应铺满主屏并位于桌面图标后面。挂载失败时隐藏壁纸，在「总览」点「重试」。已开启的桌宠仍可单独显示 |
-| 7 | 导入外形素材 | 能导入（用到包里的 ffmpeg.exe） |
-| 8 | 形象工坊 → 打开文件夹 | 用资源管理器打开 |
-| 9 | 更新、重启身体 | 「她」页面里的"检查更新""重启身体"能用 |
-| 10 | 任务管理器里 | 进程名 dsh-her，描述"她"，图标是紫色爱心 |
+| 1 | "Her" page → Download and Install Body | Progress completes and the body starts automatically; a purple heart icon appears in the lower-right system tray |
+| 2 | She appears on the desktop | The background is transparent and she can be dragged; clicks on her register, while clicks on transparent areas pass through to the window behind |
+| 3 | Microphone | Press Ctrl+Alt+Space and speak; "Recently Heard" appears under "Her → Overview". If she cannot hear you: Settings → Privacy & security → Microphone → Let desktop apps access your microphone |
+| 4 | First time hearing you | The recognition model (approximately 170 MB) downloads and extracts automatically, after which recognition works |
+| 5 | Edge voice | Speech components are prepared automatically on first use (one or two minutes), after which she can speak |
+| 6 | Live in Wallpaper | Switch through "Overview" or the tray menu; the wallpaper should fill the primary screen and sit behind the desktop icons. If attachment fails, the wallpaper is hidden; click "Retry" in "Overview". Desktop pets that are already enabled can still be shown on their own |
+| 7 | Import appearance assets | Import succeeds (using the ffmpeg.exe included in the package) |
+| 8 | Appearance Workshop → Open Folder | Opens in File Explorer |
+| 9 | Update and restart the body | "Check for Updates" and "Restart Body" on the "Her" page work |
+| 10 | In Task Manager | The process name is dsh-her, the description is "Her", and the icon is the purple heart |
 
-哪一项不对，把「她」页面的提示、`%USERPROFILE%\.dsh-her\logs` 里的日志发给我就行。
+If any item fails, send me the message shown on the "Her" page and the logs in `%USERPROFILE%\.dsh-her\logs`.
 
-## 还没做的
+## Not Yet Done
 
-- 代码签名：没签名的 exe 从浏览器下载会被 SmartScreen 拦；插件自己下载的文件不带"来自网络"标记，一般不会被拦，要在 Win11 上确认。
-- Windows ARM、Linux 的身体包。
-- 本机 Ming（audio.cpp 版）。
+- Code signing: an unsigned exe downloaded through a browser is blocked by SmartScreen; files downloaded by the plugin itself do not carry the "Mark of the Web" and generally are not blocked, but this needs confirmation on Win11.
+- Body packages for Windows ARM and Linux.
+- Local Ming (audio.cpp version).

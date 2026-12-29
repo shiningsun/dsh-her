@@ -80,9 +80,9 @@ const mic = new Mic({
     bubble.cancel(at.uid)
     player?.setState('listen')
   },
-  utterance: samples => {
+  utterance: (samples, ambient) => {
     micDot.classList.remove('speech')
-    sendUtterance(samples)
+    sendUtterance(samples, ambient)
   },
   nothing: () => {
     micDot.classList.remove('speech')
@@ -90,13 +90,14 @@ const mic = new Mic({
   },
 })
 
-function sendUtterance(samples: Float32Array): void {
+function sendUtterance(samples: Float32Array, ambient = false): void {
   const pcm = toPcm16(samples)
   const durationMs = Math.round((samples.length / SAMPLE_RATE) * 1000)
   stats.utteranceEndAt = performance.now()
   stats.firstAudioAt = undefined
-  bubble.thinking()
-  void window.her.utterance(`u${++uttCounter}`, pcm.buffer as ArrayBuffer, durationMs).then(sent => {
+  // Overheard speech may not be for her: no dots until the brain says she is thinking.
+  if (!ambient) bubble.thinking()
+  void window.her.utterance(`u${++uttCounter}`, pcm.buffer as ArrayBuffer, durationMs, ambient).then(sent => {
     if (!sent) bubble.note('（我现在连不上 dsh，等它开起来再说吧）')
   })
 }

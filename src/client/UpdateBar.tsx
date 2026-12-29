@@ -14,6 +14,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { desktopHere, desktopOffered, herApi, type StateView } from './api.ts'
 import type { Apply } from './parts.tsx'
+import { useT } from './i18n.tsx'
 
 const MARKET = '/dsh-market/api/v1'
 const NAME = 'dsh-her'
@@ -42,7 +43,7 @@ type Plugin =
   | { kind: 'available'; latest: string; market: boolean }
   | { kind: 'updating'; percent?: number; detail?: string }
   | { kind: 'done'; version: string; restart: boolean; canRestart: boolean; refresh: boolean }
-  | { kind: 'failed'; message: string; force: boolean }
+  | { kind: 'failed'; code?: string; message?: string; force: boolean }
 
 async function marketJson<T>(path: string, init?: RequestInit): Promise<T | undefined> {
   try {
@@ -74,20 +75,21 @@ async function checkPlugin(force: boolean): Promise<Plugin> {
   return result.updateAvailable ? { kind: 'available', latest: result.latest, market: false } : { kind: 'latest' }
 }
 
-const FAILURES: Record<string, string> = {
-  AGENTS_RUNNING: '有会话正在运行，等它结束再更新。',
-  OPERATION_BUSY: '另一个插件正在更新，等一下再试。',
-  RELEASE_TOO_FRESH: '这个版本刚发布不久，npm 的镜像或安全等待期还没过。可以稍后再试，或者点"仍然更新"。',
-  VERSION_UNCHANGED: '更新没有换到新版本（镜像可能还没同步）。可以稍后再试，或者点"仍然更新"。',
-  DOWNGRADE_DETECTED: '更新后的版本反而更旧，已经退回原来的版本。',
-  RESOLVED_VERSION_MISMATCH: 'npm 镜像还没同步到最新版本，已经退回原来的版本，稍后再试。',
+const FAILURES: Record<string, readonly [string, string]> = {
+  AGENTS_RUNNING: ['有会话正在运行，等它结束再更新。', 'A session is still running. Wait for it to finish before updating.'],
+  OPERATION_BUSY: ['另一个插件正在更新，等一下再试。', 'Another plugin is being updated. Wait a moment and try again.'],
+  RELEASE_TOO_FRESH: ['这个版本刚发布不久，npm 的镜像或安全等待期还没过。可以稍后再试，或者点"仍然更新"。', 'This version was just released, and the npm mirror sync or security waiting period has not finished. Try again later, or click "Update anyway".'],
+  VERSION_UNCHANGED: ['更新没有换到新版本（镜像可能还没同步）。可以稍后再试，或者点"仍然更新"。', 'The update did not switch to the new version (the mirror may not have synced yet). Try again later, or click "Update anyway".'],
+  DOWNGRADE_DETECTED: ['更新后的版本反而更旧，已经退回原来的版本。', 'The updated version was older, so the original version has been restored.'],
+  RESOLVED_VERSION_MISMATCH: ['npm 镜像还没同步到最新版本，已经退回原来的版本，稍后再试。', 'The npm mirror has not synced the latest version yet. The original version has been restored; try again later.'],
 }
 
 export function UpdateBar({ state, apply }: { state: StateView; apply: Apply }) {
+  const t = useT()
   const [plugin, setPlugin] = useState<Plugin>({ kind: 'idle' })
   const install = state.body.install
   const web = !desktopHere(state.body) && (state.body.web.connected || !desktopOffered(state.body))
-  const bodyVersion = web ? '网页里' : install.dev ? `${state.body.info?.version ?? ''} 开发版`.trim() : state.body.info?.version ?? install.installed ?? '未安装'
+  const bodyVersion = web ? t('网页里', 'Web') : install.dev ? t(`${state.body.info?.version ?? ''} 开发版`, `${state.body.info?.version ?? ''} (development)`).trim() : state.body.info?.version ?? install.installed ?? t('未安装', 'Not installed')
   const bodyBusy = install.state === 'checking' || install.state === 'downloading' || install.state === 'installing'
 
   // A quiet look when the page opens (a recent answer is fine); the button asks again.
@@ -114,7 +116,7 @@ export function UpdateBar({ state, apply }: { state: StateView; apply: Apply }) 
       body: JSON.stringify({ packageName: NAME, ...(force ? { force: true } : {}) }),
     })
     if (started?.operation === undefined) {
-      setPlugin({ kind: 'failed', message: failureText(started?.failure?.code, started?.failure?.message ?? started?.error), force: false })
+      setPlugin({ kind: 'failed', code: started?.failure?.code, message: started?.failure?.message ?? started?.error, force: false })
       return
     }
     const id = started.operation.operationId
@@ -133,9 +135,9 @@ export function UpdateBar({ state, apply }: { state: StateView; apply: Apply }) 
         return setPlugin({ kind: 'done', version: operation.installedVersion ?? '', restart: operation.outcome.restartRequired, canRestart: caps?.restart.supported === true, refresh: operation.outcome.refreshRequired })
       }
       const code = operation.failure?.code
-      return setPlugin({ kind: 'failed', message: failureText(code, operation.failure?.message), force: code === 'RELEASE_TOO_FRESH' || code === 'VERSION_UNCHANGED' })
+      return setPlugin({ kind: 'failed', code, message: operation.failure?.message, force: code === 'RELEASE_TOO_FRESH' || code === 'VERSION_UNCHANGED' })
     }
-  }, [])
+  }, [t])
 
   const restart = useCallback(async () => {
     await marketJson('/restart', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
@@ -145,47 +147,47 @@ export function UpdateBar({ state, apply }: { state: StateView; apply: Apply }) 
   const busy = plugin.kind === 'checking' || plugin.kind === 'updating' || bodyBusy
   return (
     <div className="her-versions">
-      <span>dsh-her <b>{state.version}{plugin.kind === 'dev' ? ' 开发版' : ''}</b></span>
+      <span>dsh-her <b>{state.version}{plugin.kind === 'dev' ? t(' 开发版', ' (development)') : ''}</b></span>
       <span className="her-faint">·</span>
-      <span>身体 <b>{bodyVersion}</b></span>
-      <button className="her-btn small" disabled={busy} onClick={() => void check()}>{plugin.kind === 'checking' ? '正在检查…' : '检查更新'}</button>
+      <span>{t('身体', 'Desktop app')} <b>{bodyVersion}</b></span>
+      <button className="her-btn small" disabled={busy} onClick={() => void check()}>{plugin.kind === 'checking' ? t('正在检查…', 'Checking…') : t('检查更新', 'Check for updates')}</button>
 
-      {plugin.kind === 'latest' && !install.restart && !bodyBusy && install.state !== 'failed' && <span className="her-ok">✓ 已是最新</span>}
-      {plugin.kind === 'dev' && <span className="her-muted">插件链接到代码仓库，不用更新</span>}
+      {plugin.kind === 'latest' && !install.restart && !bodyBusy && install.state !== 'failed' && <span className="her-ok">{t('✓ 已是最新', '✓ Up to date')}</span>}
+      {plugin.kind === 'dev' && <span className="her-muted">{t('插件链接到代码仓库，不用更新', 'The plugin is linked to a code repository and does not need updating')}</span>}
       {plugin.kind === 'available' && plugin.market && (
         <>
-          <span className="her-warn">插件有新版本 {plugin.latest}</span>
-          <button className="her-btn small primary" onClick={() => void update(false)}>更新插件</button>
+          <span className="her-warn">{t(`插件有新版本 ${plugin.latest}`, `A new plugin version is available: ${plugin.latest}`)}</span>
+          <button className="her-btn small primary" onClick={() => void update(false)}>{t('更新插件', 'Update plugin')}</button>
         </>
       )}
       {plugin.kind === 'available' && !plugin.market && (
-        <span className="her-warn">插件有新版本 {plugin.latest}：在终端运行 <code>dsh plugin add dsh-her@latest</code>，再重启 dsh</span>
+        <span className="her-warn">{t(`插件有新版本 ${plugin.latest}：在终端运行 `, `A new plugin version (${plugin.latest}) is available. Run `)}<code>dsh plugin add dsh-her@latest</code>{t('，再重启 dsh', ', then restart dsh')}</span>
       )}
       {plugin.kind === 'updating' && (
-        <span className="her-muted">正在更新插件{plugin.percent === undefined ? '…' : `（${plugin.percent}%）`}</span>
+        <span className="her-muted">{t(`正在更新插件${plugin.percent === undefined ? '…' : `（${plugin.percent}%）`}`, `Updating plugin${plugin.percent === undefined ? '…' : ` (${plugin.percent}%)`}`)}</span>
       )}
       {plugin.kind === 'done' && plugin.restart && plugin.canRestart && (
         <>
-          <span className="her-ok">插件已更新到 {plugin.version}，重启 dsh 后生效</span>
-          <button className="her-btn small primary" onClick={() => void restart()}>重启 dsh</button>
+          <span className="her-ok">{t(`插件已更新到 ${plugin.version}，重启 dsh 后生效`, `Plugin updated to ${plugin.version}; restart dsh for it to take effect`)}</span>
+          <button className="her-btn small primary" onClick={() => void restart()}>{t('重启 dsh', 'Restart dsh')}</button>
         </>
       )}
-      {plugin.kind === 'done' && plugin.restart && !plugin.canRestart && <span className="her-ok">插件已更新到 {plugin.version}：退出并重新打开 DSH 后生效</span>}
-      {plugin.kind === 'done' && !plugin.restart && <span className="her-ok">插件已更新，刷新页面后生效</span>}
+      {plugin.kind === 'done' && plugin.restart && !plugin.canRestart && <span className="her-ok">{t(`插件已更新到 ${plugin.version}：退出并重新打开 DSH 后生效`, `Plugin updated to ${plugin.version}: quit and reopen DSH for it to take effect`)}</span>}
+      {plugin.kind === 'done' && !plugin.restart && <span className="her-ok">{t('插件已更新，刷新页面后生效', 'Plugin updated; refresh the page for it to take effect')}</span>}
       {plugin.kind === 'failed' && (
         <>
-          <span className="her-danger">{plugin.message}</span>
-          {plugin.force && <button className="her-btn small" onClick={() => void update(true)}>仍然更新</button>}
+          <span className="her-danger">{failureText(t, plugin.code, plugin.message)}</span>
+          {plugin.force && <button className="her-btn small" onClick={() => void update(true)}>{t('仍然更新', 'Update anyway')}</button>}
         </>
       )}
 
-      {install.state === 'downloading' && <span className="her-muted">正在下载身体 {install.latest ?? ''}（{install.total ? Math.round(((install.done ?? 0) / install.total) * 100) : 0}%）</span>}
-      {install.state === 'installing' && <span className="her-muted">正在安装身体…</span>}
-      {install.state === 'failed' && <span className="her-danger">身体更新没成功：{install.error}</span>}
+      {install.state === 'downloading' && <span className="her-muted">{t(`正在下载身体 ${install.latest ?? ''}（${install.total ? Math.round(((install.done ?? 0) / install.total) * 100) : 0}%）`, `Downloading desktop app ${install.latest ?? ''} (${install.total ? Math.round(((install.done ?? 0) / install.total) * 100) : 0}%)`)}</span>}
+      {install.state === 'installing' && <span className="her-muted">{t('正在安装身体…', 'Installing desktop app…')}</span>}
+      {install.state === 'failed' && <span className="her-danger">{t('身体更新没成功：', 'Desktop app update failed: ')}{install.error}</span>}
       {install.restart === true && (
         <>
-          <span className="her-ok">身体 {install.installed} 已装好</span>
-          <button className="her-btn small primary" onClick={() => void apply(herApi.restartBody())}>重启身体</button>
+          <span className="her-ok">{t(`身体 ${install.installed} 已装好`, `Desktop app ${install.installed} is installed`)}</span>
+          <button className="her-btn small primary" onClick={() => void apply(herApi.restartBody())}>{t('重启身体', 'Restart desktop app')}</button>
         </>
       )}
       <StarLink />
@@ -202,6 +204,7 @@ const STARS_KEY = 'dsh-her.stars'
  * GitHub's public one, asked at most once a day.
  */
 function StarLink() {
+  const t = useT()
   const [stars, setStars] = useState<number>()
   useEffect(() => {
     let kept: { n: number; at: number } | undefined
@@ -229,12 +232,15 @@ function StarLink() {
     return () => { live = false }
   }, [])
   return (
-    <a className="her-btn small her-star" href={REPO} target="_blank" rel="noreferrer" title="打开 GitHub 项目页，登录后点右上角的 ☆ Star">
-      <span aria-hidden="true">🌟</span>喜欢就点个星{stars === undefined ? '' : <span className="her-star-n">{stars}</span>}
+    <a className="her-btn small her-star" href={REPO} target="_blank" rel="noreferrer" title={t('打开 GitHub 项目页，登录后点右上角的 ☆ Star', 'Open the GitHub project page, sign in, and click ☆ Star in the upper-right corner')}>
+      <span aria-hidden="true">🌟</span>{t('喜欢就点个星', 'Star it if you like it')}{stars === undefined ? '' : <span className="her-star-n">{stars}</span>}
     </a>
   )
 }
 
-function failureText(code: string | undefined, message: string | undefined): string {
-  return (code === undefined ? undefined : FAILURES[code]) ?? `更新没成功：${(message ?? '未知原因').slice(0, 200)}`
+function failureText(t: (zh: string, en: string) => string, code: string | undefined, message: string | undefined): string {
+  const known = code === undefined ? undefined : FAILURES[code]
+  if (known !== undefined) return t(...known)
+  const reason = message ?? t('未知原因', 'Unknown reason')
+  return t(`更新没成功：${reason.slice(0, 200)}`, `Update failed: ${reason.slice(0, 200)}`)
 }

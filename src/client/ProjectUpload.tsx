@@ -5,6 +5,7 @@
 
 import { useRef, useState } from 'react'
 import { uploadFiles, type UploadProgress } from './upload.ts'
+import { useT } from './i18n.tsx'
 
 const projectUrl = (projectId: string, path: string) => `/api/dsh-her/web/upload?project=${encodeURIComponent(projectId)}&path=${encodeURIComponent(path)}`
 
@@ -16,6 +17,7 @@ export const projectFileUrl = (projectId: string, path: string) => `/api/dsh-her
  * otherwise the files keep their names, into `folder`.
  */
 export function ProjectUpload({ projectId, folder, named, accept, label, small, onDone }: { projectId: string; folder?: string; named?: string; accept: string; label: string; small?: boolean; onDone: () => void }) {
+  const t = useT()
   const input = useRef<HTMLInputElement>(null)
   const [progress, setProgress] = useState<UploadProgress>()
   const [error, setError] = useState<string>()
@@ -39,7 +41,7 @@ export function ProjectUpload({ projectId, folder, named, accept, label, small, 
   return (
     <>
       <input ref={input} type="file" hidden multiple={named === undefined} accept={accept} onChange={e => void send([...(e.target.files ?? [])])} />
-      <button className={small === true ? 'her-btn small' : 'her-btn'} disabled={progress !== undefined} onClick={() => input.current?.click()}>{progress === undefined ? label : `正在上传 ${progress.file}（${progress.total === 0 ? 0 : Math.round((progress.done / progress.total) * 100)}%）`}</button>
+      <button className={small === true ? 'her-btn small' : 'her-btn'} disabled={progress !== undefined} onClick={() => input.current?.click()}>{progress === undefined ? label : t(`正在上传 ${progress.file}（${progress.total === 0 ? 0 : Math.round((progress.done / progress.total) * 100)}%）`, `Uploading ${progress.file} (${progress.total === 0 ? 0 : Math.round((progress.done / progress.total) * 100)}%)`)}</button>
       {error !== undefined && <span className="her-danger">{error}</span>}
     </>
   )

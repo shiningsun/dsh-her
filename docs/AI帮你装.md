@@ -1,22 +1,22 @@
-# 让 dsh 里的 AI 帮你装 dsh-her
+# Let the AI in dsh Install dsh-her for You
 
-不想自己看步骤的话，把下面整段发给 dsh 里的 AI，它会替你装好。
+If you do not want to follow the steps yourself, send the entire passage below to the AI in dsh, and it will install it for you.
 
 ```text
-请帮我安装 dsh 插件 dsh-her（https://github.com/AIcivilization/dsh-her），按这些步骤来，每步告诉我结果：
+Please help me install the dsh plugin dsh-her (https://github.com/AIcivilization/dsh-her). Follow these steps and tell me the result of each one:
 
-1. 先看我在用哪个 profile：桌面版一般是 desktop，网页版或 VPS 一般是 web。不确定就问我。
-2. 运行 dsh plugin --profile <profile> add dsh-her
-   如果提示没有 pnpm，运行 npm i -g pnpm 再试。Node.js 要 22.18 或更新。
-3. 告诉我：要完全退出 dsh 再打开（桌面版要从菜单退出，不是关窗口），插件才会生效。
-4. 重启之后，让我打开侧栏的"她"，跟着向导走。
+1. First check which profile I am using: it is usually desktop for the desktop app, and web for the web version or a VPS. If you are not sure, ask me.
+2. Run dsh plugin --profile <profile> add dsh-her
+   If it says pnpm is missing, run npm i -g pnpm and try again. Node.js must be version 22.18 or newer.
+3. Tell me that I need to quit dsh completely and reopen it for the plugin to take effect (on desktop, quit from the menu rather than just closing the window).
+4. After the restart, ask me to open "Her" in the sidebar and follow the wizard.
 
-不要帮我填任何 API key、密码或令牌：需要的话告诉我去哪里填，我自己来。
-不要改我的系统设置和壁纸。
+Do not fill in any API keys, passwords, or tokens for me. If any are needed, tell me where to enter them and I will do it myself.
+Do not change my system settings or wallpaper.
 ```
 
-## 装好之后
+## After Installation
 
-向导会带你选身体（桌面程序或网页）、外形、人设、声音。
+The wizard will guide you through choosing her body (desktop app or web), appearance, persona, and voice.
 
-在 dsh 桌面版里也可以不找 AI：打开插件页，搜 `dsh-her`，点安装。
+In the dsh desktop app, you can also skip the AI: open the Plugins page, search for `dsh-her`, and click Install.

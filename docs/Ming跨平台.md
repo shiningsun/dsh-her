@@ -1,174 +1,174 @@
-# 设计：本机 Ming 在 Mac、Windows、Linux 上都能用（2026-10-31 讨论稿；2026-11-13 已实现）
+# Design: Local Ming on Mac, Windows, and Linux (discussion draft, 2026-10-31; implemented 2026-11-13)
 
-> 接着 [Ming本地声音设计.md](Ming本地声音设计.md)。原来只有 Apple 芯片的 Mac 能用（MLX）。这一份讲怎么让 Windows、Linux、Intel Mac 也能用。§1–§5 是当初的讨论稿，§6 起是实现和在 M1 Pro 上的实测。
+> Continues [Local Ming Voice Design](Ming本地声音设计.md). Originally, only Apple silicon Macs were supported (MLX). This document explains how to support Windows, Linux, and Intel Macs as well. §1–§5 are the original discussion draft; §6 onward covers the implementation and measurements on M1 Pro.
 
-## 1. 用什么跑：audio.cpp
+## 1. Runtime: audio.cpp
 
-[audio.cpp](https://github.com/0xShug0/audio.cpp) 是一个纯 C++ 的语音推理程序（基于 ggml，Apache-2.0 许可）。
+[audio.cpp](https://github.com/0xShug0/audio.cpp) is a pure C++ speech-inference program (based on ggml, Apache-2.0 licensed).
 
-- **已经支持 Ming-3.0-tts-0.5B**（`ming3_tts`）：说话、克隆、设计声音、情绪控制都有，也支持流式输出。
-- **不需要 Python**，这比我们现在 Mac 上的做法（uv 加一个约 450 MB 的 Python 环境）更省事。
-- **自带 HTTP 服务**（`audiocpp_server`，`POST /v1/audio/speech`），用法和我们现在的常驻进程差不多。
-- **作者为每个平台都发了编好的程序**（v0.9.3，2026-10-26）：
+- **Already supports Ming-3.0-tts-0.5B** (`ming3_tts`): speech, cloning, voice design, and emotion control, as well as streaming output.
+- **No Python required**, which is simpler than our current Mac approach (uv plus a Python environment of approximately 450 MB).
+- **Includes an HTTP server** (`audiocpp_server`, `POST /v1/audio/speech`), used much like our current resident process.
+- **The author publishes prebuilt programs for every platform** (v0.9.3, 2026-10-26):
 
-| 平台 | 能用的后端 | 程序包大小 |
+| Platform | Available backends | Package size |
 |---|---|---|
-| macOS Apple 芯片 / Intel | Metal（也带 CPU） | 34–36 MB |
-| Windows x64 | CPU、Vulkan、CUDA 12.4 / 13.3 | CPU 30 MB，Vulkan 82 MB，CUDA 277–465 MB，另加 CUDA 运行库 575–607 MB |
-| Ubuntu x64 | CPU、Vulkan、CUDA 12.8（标的是 Colab 用） | CPU 57 MB，Vulkan 99 MB，CUDA 228 MB 加运行库 787 MB |
-| Windows / Linux 的 AMD ROCm | 测试版 | 280–700 MB |
+| macOS Apple silicon / Intel | Metal (also includes CPU) | 34–36 MB |
+| Windows x64 | CPU, Vulkan, CUDA 12.4 / 13.3 | CPU 30 MB, Vulkan 82 MB, CUDA 277–465 MB, plus 575–607 MB of CUDA runtime libraries |
+| Ubuntu x64 | CPU, Vulkan, CUDA 12.8 (marked for Colab) | CPU 57 MB, Vulkan 99 MB, CUDA 228 MB plus 787 MB of runtime libraries |
+| Windows / Linux AMD ROCm | Beta | 280–700 MB |
 
-- **模型**：用 GGUF 格式的 `audio-cpp/Ming-3.0-TTS-0.5B-GGUF`，8 位版 1.74 GB。权重还是 MIT 许可，可以像现在的 MLX 模型一样，在我们自己的 GitHub Release 上放一份。
-- **速度**：作者在 RTX 5090 上测，合成时间是声音长度的 0.17 倍，比官方 Python 快 3.9 倍，显存约 1.9 GB。
+- **Model**: use `audio-cpp/Ming-3.0-TTS-0.5B-GGUF` in GGUF format; the 8-bit version is 1.74 GB. The weights remain MIT-licensed, so we can host a copy on our own GitHub Release just like the current MLX model.
+- **Speed**: the author's measurements on RTX 5090 show synthesis taking 0.17 times the audio duration, 3.9 times faster than official Python, with approximately 1.9 GB VRAM usage.
 
-## 2. 还不知道的（决定方案的关键）
+## 2. Unknowns (Critical to the Decision)
 
-1. **CPU 有多快**：Ming 的说明里没有 CPU 数字。CPU 上要是一句话超过 5 秒，没有显卡的电脑就不该用它。
-2. **Mac 的 Metal 能不能跑 Ming**：Ming 的说明里只写了 CUDA、Vulkan、CPU。Metal 跑不了的话，Intel Mac 只能用 CPU。
-3. **Vulkan 有多快**：Vulkan 可以用一个 82 MB 的包同时覆盖 NVIDIA、AMD、Intel 显卡，CUDA 要下近 1 GB。两者差多少决定 NVIDIA 显卡默认用哪个。
-4. **功能是不是都对得上**：中文内置声音（灵风信等）、带情绪版本的声音、情绪和语速一起用、克隆、设计。
-5. **数字念法**：audio.cpp 也没有文字规范化，我们的 `spokenNumbers()` 照样要先用。这一条已经知道，不算问题。
+1. **CPU speed**: the Ming documentation has no CPU figures. If a sentence takes more than 5 seconds on CPU, computers without a GPU should not use it.
+2. **Whether Ming runs with Metal on Mac**: the Ming documentation lists only CUDA, Vulkan, and CPU. If Metal does not work, Intel Macs can use only CPU.
+3. **Vulkan speed**: one 82 MB Vulkan package can cover NVIDIA, AMD, and Intel GPUs, whereas CUDA requires almost 1 GB of downloads. The difference between them determines the default for NVIDIA GPUs.
+4. **Feature parity**: Chinese built-in voices (灵风信, etc.), emotional voice variants, simultaneous emotion and speech-rate control, cloning, and design.
+5. **Number pronunciation**: audio.cpp also has no text normalization, so our `spokenNumbers()` must still run first. This is already known and is not an open question.
 
-第 1、2、4 条可以在你这台 M1 Pro 上先测（CPU 和 Metal）；第 3 条要有 Windows 或 Linux 的显卡机器。
+Items 1, 2, and 4 can be tested first on your M1 Pro (CPU and Metal); item 3 requires a Windows or Linux machine with a GPU.
 
-## 3. 方案（测完再定细节）
+## 3. Proposed Design (Finalize Details After Testing)
 
-**各平台用什么**：
+**What each platform uses**:
 
-| 电脑 | 用什么 | 说明 |
+| Computer | Runtime | Notes |
 |---|---|---|
-| Mac Apple 芯片 | 现在的 MLX（已测，一句 2.4–2.6 秒） | 如果 audio.cpp 的 Metal 更快，就统一换成 audio.cpp，少一个 Python |
-| Mac Intel | audio.cpp（Metal 或 CPU） | 看实测速度 |
-| Windows、Linux，有 NVIDIA 显卡 | audio.cpp：默认 Vulkan，"更快"选项用 CUDA | CUDA 要多下约 1 GB |
-| Windows、Linux，有 AMD 或 Intel 显卡 | audio.cpp Vulkan | |
-| 没有能用的显卡 | audio.cpp CPU | CPU 太慢就提示"这台电脑跑本机声音会很慢"，建议继续用 Edge |
-| Windows ARM、Linux ARM | 暂不支持 | 作者没有发这两个平台的包 |
+| Apple silicon Mac | Current MLX (tested: 2.4–2.6 seconds per sentence) | If audio.cpp Metal is faster, standardize on audio.cpp and eliminate one Python dependency |
+| Intel Mac | audio.cpp (Metal or CPU) | Depends on measured speed |
+| Windows or Linux with an NVIDIA GPU | audio.cpp: Vulkan by default, CUDA for the "Faster" option | CUDA requires approximately 1 GB of additional downloads |
+| Windows or Linux with an AMD or Intel GPU | audio.cpp Vulkan | |
+| No usable GPU | audio.cpp CPU | If the CPU is too slow, display "Local voices will be slow on this computer" and recommend continuing with Edge |
+| Windows ARM, Linux ARM | Not currently supported | The author does not publish packages for these platforms |
 
-**安装时自检**：
-- 先下对应平台的程序包和模型；
-- 再用每个能用的后端各合成一句话，记下用了多久，自动选最快的；
-- 设置页显示选了哪个（比如"用显卡（Vulkan），一句约 0.8 秒"），也可以手动换；
-- 太慢的话直接告诉用户。
+**Self-check during installation**:
+- Download the package for the platform and the model first;
+- Synthesize one sentence with every available backend, record the time, and automatically select the fastest;
+- Show the selection on the Settings page (for example, "GPU (Vulkan), approximately 0.8 seconds per sentence"), with a manual override;
+- Tell the user directly if it is too slow.
 
-这样不用我们自己去判断显卡型号，也不怕显卡驱动有问题。
+This avoids detecting GPU models ourselves and is resilient to GPU-driver problems.
 
-**代码怎么改**：
-- `MingVoice` 下面分两种引擎：`mlx`（现在的 Python 常驻进程）和 `audiocpp`（`audiocpp_server` 常驻进程，通过本机 HTTP 收发）。
-- 上面的几层不用改：设置页、我的声音（设计、克隆）、情绪、叹气和笑、数字念法。
-- 程序包和模型都写死版本和 SHA-256，下载后先核对再用，和现在一样。
-- 程序包从作者的 GitHub Release 下载，模型先从我们的 Release 下。
+**Code changes**:
+- Split `MingVoice` into two engines: `mlx` (the current Python resident process) and `audiocpp` (a resident `audiocpp_server` process communicating over local HTTP).
+- The layers above require no changes: Settings page, My Voices (design and cloning), emotion, sighs and laughter, and number pronunciation.
+- Pin versions and SHA-256 values for both packages and models, and verify them after download before use, as we do now.
+- Download program packages from the author's GitHub Release, and try our Release first for the model.
 
-## 4. 测试怎么做
+## 4. Test Plan
 
-| 测什么 | 在哪测 |
+| What to test | Where |
 |---|---|
-| CPU、Metal 的速度，以及功能能不能对上 | 你这台 M1 Pro（要下载约 1.8 GB，见下面） |
-| Windows、Linux 上装得上、能说一句（CPU） | GitHub Actions 的 Windows 和 Ubuntu 机器，每次提交自动跑（没有显卡，只能测 CPU） |
-| Vulkan、CUDA 的速度和稳定性 | 要有显卡的 Windows 或 Linux 电脑：你那边有吗？没有的话，先按"自检"的结果走，等有用户反馈 |
+| CPU and Metal speed, and feature parity | Your M1 Pro (approximately 1.8 GB of downloads; see below) |
+| Installation and speaking one sentence on Windows and Linux (CPU) | GitHub Actions Windows and Ubuntu machines, automatically on every commit (no GPU, so CPU only) |
+| Vulkan and CUDA speed and stability | Requires a Windows or Linux computer with a GPU: do you have one? If not, rely on the self-check results initially and wait for user feedback |
 
-**还有一件事**：Windows、Linux 上光有声音不够，她的"身体"（Electron 程序）现在也只打了 Mac 的包。要让 Windows、Linux 用户真正用上，身体的 Windows、Linux 包也要一起做（M6 里本来就有这一项）。
+**One more thing**: voices alone are not enough on Windows and Linux. Her "body" (the Electron program) currently has only a Mac package as well. To make it truly available to Windows and Linux users, Windows and Linux body packages must also be built (already an item in M6).
 
-## 5. 下一步
+## 5. Next Steps
 
-先在你这台 Mac 上实测 audio.cpp，需要下载：
-- `audio-v0.9.3-bin-macos-arm64-metal.tar.gz`（34 MB，作者 GitHub Release）；
-- `ming-3.0-tts-0.5b-q8_0.gguf`（1.74 GB，Hugging Face）。
+Test audio.cpp on your Mac first; this requires downloading:
+- `audio-v0.9.3-bin-macos-arm64-metal.tar.gz` (34 MB, author's GitHub Release);
+- `ming-3.0-tts-0.5b-q8_0.gguf` (1.74 GB, Hugging Face).
 
-都放在临时文件夹，测完删掉。要测的：
-- Metal 和 CPU 的速度；
-- 中文内置声音、情绪、克隆、设计能不能用；
-- 服务模式和流式输出，看能不能比 MLX 更早开口。
+Put both in a temporary folder and delete them after testing. Test:
+- Metal and CPU speed;
+- Whether Chinese built-in voices, emotion, cloning, and design work;
+- Server mode and streaming output, to see whether speech can start earlier than with MLX.
 
-## 6. 实现（2026-11-13）
+## 6. Implementation (2026-11-13)
 
-用的是 audio.cpp **v0.9.4**（2026-11-05，比讨论稿里的 v0.9.3 新一版）。
+Uses audio.cpp **v0.9.4** (2026-11-05, one release newer than v0.9.3 in the discussion draft).
 
-| 文件 | 做什么 |
+| File | Purpose |
 |---|---|
-| `src/voice/audiocpp-release.ts` | 每种电脑下哪个程序包，都写死大小和 SHA-256（作者 Release 自带的校验值）；GGUF 模型写死 Hugging Face 的提交和 SHA-256 |
-| `src/voice/ming-audiocpp.ts` | audio.cpp 引擎：安装、自检挑最快的、常驻 `audiocpp_server`、用本机 HTTP 一句一句合成；请求怎么拼（纯函数，有测试） |
-| `src/voice/ming-mlx.ts` | 原来的 MLX 引擎，从 `ming.ts` 里搬出来，没改行为 |
-| `src/voice/ming-engine.ts` | 两种引擎共同的接口 |
-| `src/voice/ming.ts` | `MingVoice`：按电脑选引擎；排队、不说话就停、连续出错就停，这些两种引擎共用 |
-| `src/client/MingVoice.tsx` | 设置页：显示"正在用 CPU，一句约 2.5 秒"，可以换成别的、重新测一次；有 NVIDIA 显卡时多一个"试试 CUDA 版" |
-| `src/voice/ming-voices.ts` | 克隆读录音：Mac 用 afconvert，别的系统用 ffmpeg（桌面版的她自带；没有就下载校验过的那个） |
+| `src/voice/audiocpp-release.ts` | Which package to download for each computer type, with hard-coded sizes and SHA-256 values (the checksums supplied with the author's Release); the GGUF model has a pinned Hugging Face commit and SHA-256 |
+| `src/voice/ming-audiocpp.ts` | audio.cpp engine: installation, self-check to select the fastest backend, resident `audiocpp_server`, and sentence-by-sentence synthesis over local HTTP; request construction (pure functions, with tests) |
+| `src/voice/ming-mlx.ts` | Original MLX engine, moved out of `ming.ts` with no behavior changes |
+| `src/voice/ming-engine.ts` | Interface shared by the two engines |
+| `src/voice/ming.ts` | `MingVoice`: selects an engine based on the computer; queuing, stopping when idle, and stopping after consecutive errors are shared by both engines |
+| `src/client/MingVoice.tsx` | Settings page: displays "Using CPU, approximately 2.5 seconds per sentence", allows switching backends and rerunning the test; adds "Try CUDA Version" when an NVIDIA GPU is present |
+| `src/voice/ming-voices.ts` | Reading recordings for cloning: afconvert on Mac, ffmpeg on other operating systems (included with her desktop version; otherwise download the verified copy) |
 
-**各电脑用什么**（`mingEngine()`）：
+**What each computer uses** (`mingEngine()`):
 
-| 电脑 | 引擎 | 下载的程序包 |
+| Computer | Engine | Packages downloaded |
 |---|---|---|
-| Apple 芯片，macOS 14 及以上 | MLX（不变；实测比 audio.cpp 快，见 §7） | — |
-| Apple 芯片，macOS 13 及以下；Intel Mac | audio.cpp | `macos-arm64-metal` / `macos-x64-metal`（37–39 MB，Metal 和 CPU 都能跑） |
-| Windows x64 | audio.cpp | 先下 `windows-x64-vulkan`（84 MB，Vulkan 和 CPU 都能跑）；都跑不起来再下 `cpu`（32 MB），还不行再下 `cpu-portable`（不用 AVX，慢）。有 NVIDIA 显卡时可以点"试试 CUDA 版"：`cuda13.3` 加运行库，共约 855 MB |
-| Linux x64 | audio.cpp | 先下 `ubuntu-x64-vulkan-portable`（88 MB）；不行再下 `cpu-portable`（70 MB）。CUDA 版是 `cuda12.8-colab` 加运行库，约 1 GB |
-| Windows ARM、Linux ARM | 不支持，设置页写明 | 作者没发这两个平台的包 |
+| Apple silicon, macOS 14 or later | MLX (unchanged; measured faster than audio.cpp, see §7) | — |
+| Apple silicon, macOS 13 or earlier; Intel Mac | audio.cpp | `macos-arm64-metal` / `macos-x64-metal` (37–39 MB, supports both Metal and CPU) |
+| Windows x64 | audio.cpp | Download `windows-x64-vulkan` first (84 MB, supports both Vulkan and CPU); if neither works, download `cpu` (32 MB), then `cpu-portable` (no AVX, slow) if necessary. With an NVIDIA GPU, the user can click "Try CUDA Version": `cuda13.3` plus runtime libraries, approximately 855 MB total |
+| Linux x64 | audio.cpp | Download `ubuntu-x64-vulkan-portable` first (88 MB); if it fails, download `cpu-portable` (70 MB). The CUDA version is `cuda12.8-colab` plus runtime libraries, approximately 1 GB |
+| Windows ARM, Linux ARM | Unsupported; explained on the Settings page | The author does not publish packages for these platforms |
 
-- Linux 用 "portable" 包：它启动时按 CPU 选指令集；不带 portable 的是按 CI 机器的 CPU 编的，别的 CPU 上可能直接崩。Windows 的 "portable" 是完全不用 AVX，很慢，所以只当最后的退路。
-- CUDA 选 13.3 不选 12.4：12.4 的包不含 RTX 50 系列（Blackwell）的显卡代码。驱动太旧时 CUDA 自检会失败，设置页会显示原因，不影响继续用 Vulkan 或 CPU。
-- 模型 `ming-3.0-tts-0.5b-q8_0.gguf`（1,742,280,896 字节）先试我们自己的 Release `ming-gguf-1`，再试 Hugging Face，再试 hf-mirror.com，校验值说了算。**`ming-gguf-1` 还没上传**，现在会先 404 再从 Hugging Face 下（日志里有一行 warn，不影响安装）。
-- 开发时可以用环境变量 `DSH_HER_MING_ENGINE=audiocpp` 让 Apple 芯片的 Mac 也走 audio.cpp。
+- Linux uses the "portable" packages: they select the instruction set based on the CPU at startup. Non-portable packages are compiled for the CI machine's CPU and may crash immediately on other CPUs. Windows "portable" omits AVX entirely and is very slow, so it is only a last resort.
+- CUDA 13.3 is used instead of 12.4: the 12.4 package does not contain GPU code for the RTX 50 series (Blackwell). If the driver is too old, the CUDA self-check fails and the Settings page explains why, without affecting continued Vulkan or CPU use.
+- For the model `ming-3.0-tts-0.5b-q8_0.gguf` (1,742,280,896 bytes), try our own Release `ming-gguf-1` first, then Hugging Face, then hf-mirror.com; the checksum is authoritative. **`ming-gguf-1` has not been uploaded yet**, so it currently returns 404 before downloading from Hugging Face (one warn line in the log; installation is unaffected).
+- During development, set `DSH_HER_MING_ENGINE=audiocpp` to make Apple silicon Macs use audio.cpp too.
 
-**自检**：装好以后，每个能用的后端各跑一次：启动、加载、先说"嗯。"预热，再把同一句（16 个字）说两遍，取快的那次。挑最快的写进 `<home>/ming/audiocpp/choice.json`。一句超过 5 秒，设置页提示"比较慢，建议继续用 Edge"。都跑不起来就报错，写明每个后端的原因。
+**Self-check**: after installation, run every available backend once: start, load, and speak "嗯。" to warm up, then speak the same sentence (16 characters) twice and keep the faster time. Save the fastest choice in `<home>/ming/audiocpp/choice.json`. If a sentence takes more than 5 seconds, the Settings page displays "Relatively slow; continuing with Edge is recommended". If no backend works, report an error that lists the reason for each backend.
 
-**请求怎么拼**（和 MLX 一样，单元测试对比过 mlx-audio 自己的 `ming3_instruction`，逐字节相同）：
+**Request construction** (same as MLX; unit tests compare it with mlx-audio's own `ming3_instruction` and confirm byte-for-byte equality):
 
-| 她说话用的 | 发给 audio.cpp 的 |
+| Used for her speech | Sent to audio.cpp |
 |---|---|
-| 内置声音（带不带情绪、语速） | `template_name: freeform`，`instruct` 是 Ming 的控制串（情感、语速、IP 写在一起），`zero_speaker_embedding: true`。audio.cpp 的 `ip` 模板不允许同时带情绪，所以不用它 |
-| 我的声音（克隆） | `voice_ref` 给录音路径，`reference_text` 给录音里的话；有情绪时 `instruct` 是只带情感、语速的控制串 |
-| 设计声音 | `template_name: freeform`，`instruct` 就是那句描述，`zero_speaker_embedding: true`（MLX 也是这么做的）。audio.cpp 自己的 `voice_design` 模板会一直生成到上下文用完再把静音剪掉，一次要 26 秒，所以不用 |
+| Built-in voice (with or without emotion and speech rate) | `template_name: freeform`; `instruct` is Ming's control string (emotion, speech rate, and IP together); `zero_speaker_embedding: true`. audio.cpp's `ip` template does not allow simultaneous emotion, so it is not used |
+| My Voices (cloning) | `voice_ref` provides the recording path and `reference_text` the words spoken in it; when emotion is present, `instruct` is a control string containing only emotion and speech rate |
+| Voice design | `template_name: freeform`; `instruct` is the description itself; `zero_speaker_embedding: true` (MLX does the same). audio.cpp's own `voice_design` template generates until the context is exhausted and then trims silence, taking 26 seconds per run, so it is not used |
 
-audio.cpp 的流匹配固定 10 步，没有"步数"可调，所以 audio.cpp 版的设置页不显示"速度优先 / 音质优先"。
+audio.cpp's flow matching is fixed at 10 steps, with no configurable step count, so the audio.cpp Settings page does not display "Speed First / Quality First".
 
-## 7. 实测（2026-11-13，M1 Pro 10 核 CPU，16 GB）
+## 7. Measurements (2026-11-13, M1 Pro 10-core CPU, 16 GB)
 
-在这台 Mac 上真的走了一遍安装（下载、校验、解压、自检），又把三种跑法各测了一遍：每句话合成后用 SenseVoice 识别回来，对字。
+The complete installation process was run on this Mac (download, verification, extraction, and self-check), followed by tests of all three execution methods. After each sentence was synthesized, SenseVoice transcribed it back for character comparison.
 
-**安装**：模型从 Hugging Face 下载约 7 分钟（GitHub 上我们的 Release 还没有，先 404），程序包 4 秒，自检 19–25 秒。占用：模型 1.6 GB，程序 92 MB。
+**Installation**: the model download from Hugging Face took about 7 minutes (our Release on GitHub does not exist yet, so it returns 404 first), the program package took 4 seconds, and the self-check took 19–25 seconds. Disk usage: 1.6 GB model and 92 MB program.
 
-**速度**（毫秒；每句都是预热后的）：
+**Speed** (milliseconds; every sentence measured after warm-up):
 
-| | audio.cpp Metal | audio.cpp CPU（8 线程） | MLX（现在用的） |
+| | audio.cpp Metal | audio.cpp CPU (8 threads) | MLX (currently used) |
 |---|---|---|---|
-| 启动加预热 | 16,389 | 2,244 | 2,704 |
-| 12 个字，三次 | 2,954 / 2,914 / 2,880 | 2,256 / 1,961 / 1,476 | 1,553 / 1,547 / 1,305 |
-| 28 个字，三次 | 8,787 / 6,743 / 6,377 | 4,984 / 6,735 / 7,016 | 4,408 / 4,930 / 5,232 |
-| 设计一个声音（一次，28 个字） | 26–33 秒（改之前的模板） | 4.8–7.0 秒（改成 freeform 后） | 3.3–3.5 秒 |
-| 克隆（第一次 / 带情绪） | 3,036 / 2,450 | 2,702 / 2,118（另一轮第一次 5,271） | 2,503 / 538（出错，见下） |
-| 自检那一句（两遍取快的） | 4,117 | 2,537 | — |
+| Startup plus warm-up | 16,389 | 2,244 | 2,704 |
+| 12 characters, three runs | 2,954 / 2,914 / 2,880 | 2,256 / 1,961 / 1,476 | 1,553 / 1,547 / 1,305 |
+| 28 characters, three runs | 8,787 / 6,743 / 6,377 | 4,984 / 6,735 / 7,016 | 4,408 / 4,930 / 5,232 |
+| Design a voice (one run, 28 characters) | 26–33 seconds (template before modification) | 4.8–7.0 seconds (after changing to freeform) | 3.3–3.5 seconds |
+| Cloning (first / with emotion) | 3,036 / 2,450 | 2,702 / 2,118 (5,271 for the first run of another round) | 2,503 / 538 (error; see below) |
+| Self-check sentence (faster of two runs) | 4,117 | 2,537 | — |
 
-结论：
-- **Apple 芯片继续用 MLX**：MLX 最快，audio.cpp 的 CPU 比 MLX 慢约 30%。
-- **在 M1 Pro 上 audio.cpp 的 Metal 比它自己的 CPU 还慢**，加载也要 16 秒。所以自检必须真的测，不能默认"有显卡就用显卡"。第一版自检只测一遍，挑中了 Metal（2,955 对 3,044，误差范围内），改成测两遍取快的以后挑的是 CPU。
-- Windows、Linux 上普通 CPU（比 M1 Pro 慢）大概一句 3–5 秒，接近"太慢"的线；有显卡的电脑要靠 Vulkan 或 CUDA，这要在有显卡的机器上测（§8）。
+Conclusions:
+- **Continue using MLX on Apple silicon**: MLX is fastest; audio.cpp CPU is about 30% slower than MLX.
+- **On M1 Pro, audio.cpp Metal is slower than its own CPU**, and loading alone takes 16 seconds. The self-check must therefore measure actual performance rather than assuming "use the GPU if one exists". The first self-check version ran only once and selected Metal (2,955 versus 3,044, within the margin of error); after changing it to take the faster of two runs, it selected CPU.
+- An ordinary CPU on Windows or Linux (slower than M1 Pro) will probably take about 3–5 seconds per sentence, close to the "too slow" threshold; computers with GPUs need Vulkan or CUDA, which must be tested on a GPU machine (§8).
 
-**功能**（三种跑法结果一样，识别回来的字都对）：
+**Features** (all three execution methods produced the same results, with every character correctly recognized):
 
-| 项 | 结果 |
+| Item | Result |
 |---|---|
-| 内置声音（灵小芸、灵风信_中性） | 对 |
-| 情绪版本（灵风信_高兴） | 对 |
-| 内置声音 + 情绪 + 语速（灵梦，悲伤，慢速） | 对（freeform 控制串） |
-| 〔笑〕〔叹气〕（`[Laughter]`、`[Sigh]`） | 对，叹气识别成"唉"，和 MLX 一样 |
-| 数字（已经先用 `spokenNumbers()` 转成汉字） | "两个小时、三点十五分、百分之三十"都对 |
-| 设计 3 个（种子 11、22、33） | 都能说，字对（"小鲸"识别成"小金"是同音） |
-| 用设计出的声音克隆、克隆 + 情绪 | 对。顺便发现 MLX 的"克隆 + 高兴"这一句只出了 0.3 秒空白，audio.cpp 没这个问题；MLX 这个问题另外看 |
+| Built-in voices (灵小芸, 灵风信_中性) | Correct |
+| Emotional variant (灵风信_高兴) | Correct |
+| Built-in voice + emotion + speech rate (灵梦, sad, slow) | Correct (freeform control string) |
+| 〔笑〕 and 〔叹气〕 (`[Laughter]`, `[Sigh]`) | Correct; the sigh is recognized as "唉", same as MLX |
+| Numbers (already converted to Chinese characters with `spokenNumbers()`) | "两个小时、三点十五分、百分之三十" are all correct |
+| Design 3 candidates (seeds 11, 22, 33) | All speak with the correct characters ("小鲸" recognized as "小金" is a homophone) |
+| Clone a designed voice, clone + emotion | Correct. Also discovered that MLX's "clone + happy" sentence produced only 0.3 seconds of silence; audio.cpp does not have this problem. The MLX issue will be investigated separately |
 
-测完，下载的程序和模型已从临时文件夹删掉。
+After testing, the downloaded programs and model were deleted from the temporary folder.
 
-## 8. 还没验证的（要有 Windows 或 Linux 的显卡电脑）
+## 8. Not Yet Verified (Requires a Windows or Linux GPU Computer)
 
-- **Windows 上真的装一次**：zip 用系统自带的 `tar.exe` 解（和语音识别模型同一个办法，CI 已经测过它能读 zip）；`audiocpp_server.exe` 能启动、`--no-ui` 认得；路径里有中文用户名时能不能读模型。
-- **Vulkan 的速度和稳定性**：NVIDIA、AMD、Intel 核显各一台最好。
-- **CUDA**：13.3 的运行库放在程序旁边能不能被找到；驱动太旧时的报错是不是看得懂。Linux 的 CUDA 运行库解压出来的目录结构没看过（代码会把带 `.so` 的目录都加进 `LD_LIBRARY_PATH`）。
-- **没有 Vulkan 驱动的 Windows**（虚拟机）：Vulkan 包应该启动不了，然后自动改下 CPU 包。
-- **普通 x64 CPU 的速度**：决定"太慢"的提示会不会经常出现。
-- **CI**：GitHub Actions 的 Windows 和 Ubuntu 机器可以加一步"下载 CPU 包和模型、说一句"，但每次要下 1.8 GB，建议只在手动触发时跑，还没加。
-- **克隆在 Windows 上读 m4a**：走 ffmpeg，没在 Windows 上试过。
-- **`ming-gguf-1` Release**：把模型传上去以后，国内下载会快很多（现在先 404 再去 Hugging Face）。
+- **Perform a real installation on Windows**: extract the zip using the operating system's built-in `tar.exe` (the same method as the speech-recognition model; CI has already verified that it can read zip); `audiocpp_server.exe` starts and recognizes `--no-ui`; the model can be read when the path contains a Chinese username.
+- **Vulkan speed and stability**: ideally test one machine each with NVIDIA, AMD, and Intel integrated graphics.
+- **CUDA**: whether the 13.3 runtime libraries are found when placed beside the program; whether errors caused by an old driver are intelligible. The directory structure produced by extracting the Linux CUDA runtime libraries has not been inspected (the code adds every directory containing `.so` to `LD_LIBRARY_PATH`).
+- **Windows without a Vulkan driver** (virtual machine): the Vulkan package should fail to start, then automatically switch to downloading the CPU package.
+- **Speed on an ordinary x64 CPU**: determines how often the "too slow" warning appears.
+- **CI**: a step could be added to GitHub Actions' Windows and Ubuntu machines to "download the CPU package and model, then speak one sentence", but each run would download 1.8 GB, so running it only when manually triggered is recommended; it has not been added.
+- **Reading m4a for cloning on Windows**: uses ffmpeg and has not been tested on Windows.
+- **`ming-gguf-1` Release**: uploading the model will make downloads much faster in mainland China (currently it returns 404 before going to Hugging Face).
 
-## 0.8.5：Windows 暂不开放
+## 0.8.5: Windows Temporarily Unavailable
 
-audio.cpp 引擎已经合进 main，但还没在 Windows 上实测，所以在 Windows 上本机 Ming 先标成"暂时还不能用"：「声音」里 Ming 那一栏是灰的，大脑也不会去装。Mac（MLX，Intel Mac 用 audio.cpp）和 x64 的 Linux 照常。
+The audio.cpp engine has been merged into main but has not been tested on Windows, so Local Ming is temporarily marked "Not currently available" on Windows: its Ming row under "Voice" is grayed out, and the brain does not install it. Mac (MLX, with audio.cpp on Intel Mac) and x64 Linux remain unchanged.
 
-要在 Windows 上试：启动 DSH 之前设环境变量 `DSH_HER_MING_ENGINE=audiocpp`，Ming 那一栏就能用了。实测没问题后，把 `src/voice/ming.ts` 里 `mingEngine()` 的 Windows 那一行去掉即可。
+To try it on Windows, set `DSH_HER_MING_ENGINE=audiocpp` before starting DSH, and the Ming row becomes available. Once real-machine testing passes, simply remove the Windows line from `mingEngine()` in `src/voice/ming.ts`.

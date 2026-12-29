@@ -96,7 +96,7 @@ export type BodyMessage =
   | Hello
   | { t: 'ping'; at: number }
   | { t: 'user.text'; cid?: string; text: string }
-  | { t: 'user.utterance'; cid?: string; uttId: string; format: string; durationMs: number; stream?: number; text?: string }
+  | { t: 'user.utterance'; cid?: string; uttId: string; format: string; durationMs: number; stream?: number; text?: string; /** Overheard in always-listening, not asked for. */ ambient?: boolean }
   | { t: 'user.speechStart'; cid?: string }
   | { t: 'interrupt'; cid: string; uid: string; seq: number; playedMs: number }
   | { t: 'speak.progress'; cid: string; uid: string; seq: number; phase: 'start' | 'end' }

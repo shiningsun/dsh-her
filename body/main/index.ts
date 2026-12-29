@@ -870,8 +870,8 @@ ipcMain.handle('send', (event, message: BodyMessage) => {
   const withCid = 'cid' in message && typeof message.cid === 'string' && message.cid !== '' ? message : { ...message, cid: cid ?? '' }
   return link?.send(withCid as BodyMessage) ?? false
 })
-ipcMain.handle('utterance', (event, uttId: string, pcm: ArrayBuffer, durationMs: number) =>
-  fromPet(event.sender) ? false : (lastTalkAt = Date.now(), link?.sendWithAudio(new Uint8Array(pcm), stream => ({ t: 'user.utterance', ...(cid === undefined ? {} : { cid }), uttId, format: 'pcm16@16k', durationMs, stream })) ?? false))
+ipcMain.handle('utterance', (event, uttId: string, pcm: ArrayBuffer, durationMs: number, ambient: boolean) =>
+  fromPet(event.sender) ? false : (lastTalkAt = Date.now(), link?.sendWithAudio(new Uint8Array(pcm), stream => ({ t: 'user.utterance', ...(cid === undefined ? {} : { cid }), uttId, format: 'pcm16@16k', durationMs, stream, ambient })) ?? false))
 ipcMain.on('hit', (event, onHer: boolean) => {
   BrowserWindow.fromWebContents(event.sender)?.setIgnoreMouseEvents(!onHer, { forward: true })
 })

@@ -6,10 +6,12 @@
 
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { herApi, type FrameRegion } from './api.ts'
+import { useT } from './i18n.tsx'
 
-const SHAPES: Array<[number, string]> = [[9 / 16, '竖版 9:16'], [3 / 4, '3:4'], [1, '方形'], [16 / 9, '横版 16:9'], [0, '不限形状']]
+const SHAPES: Array<[number, readonly [string, string]]> = [[9 / 16, ['竖版 9:16', 'Portrait 9:16']], [3 / 4, ['3:4', '3:4']], [1, ['方形', 'Square']], [16 / 9, ['横版 16:9', 'Landscape 16:9']], [0, ['不限形状', 'Any shape']]]
 
 export function FrameScene({ projectId, sceneId, sceneName, onDone }: { projectId: string; sceneId: string; sceneName: string; onDone: () => void }) {
+  const t = useT()
   const [photo, setPhoto] = useState<{ width: number; height: number; url: string }>()
   const [region, setRegion] = useState<FrameRegion>()
   const [shape, setShape] = useState(9 / 16)
@@ -68,16 +70,16 @@ export function FrameScene({ projectId, sceneId, sceneName, onDone }: { projectI
     else setError(result.message)
   }
 
-  if (photo === undefined) return <div className="her-manual">{error === undefined ? <p className="her-muted">正在读照片…</p> : <p className="her-danger">{error}</p>}</div>
+  if (photo === undefined) return <div className="her-manual">{error === undefined ? <p className="her-muted">{t('正在读照片…', 'Loading photo…')}</p> : <p className="her-danger">{error}</p>}</div>
   const percent = (value: number, of: number) => `${(value / of) * 100}%`
   return (
     <div className="her-manual">
-      <p><b>框出「{sceneName}」里她活动的范围</b>：在照片上拖一个框，把她整个框进去，头顶和脚下留一点空。</p>
+      <p><b>{t(`框出「${sceneName}」里她活动的范围`, `Frame her area of movement in "${sceneName}"`)}</b>{t('：在照片上拖一个框，把她整个框进去，头顶和脚下留一点空。', ': Drag a box on the photo around her whole body, leaving a little space above her head and below her feet.')}</p>
       <div className="her-row">
         <select className="her-select" style={{ width: 'auto' }} value={shape} onChange={e => setShape(Number(e.target.value))}>
-          {SHAPES.map(([value, label]) => <option key={label} value={value}>{label}</option>)}
+          {SHAPES.map(([value, label]) => <option key={label[0]} value={value}>{t(...label)}</option>)}
         </select>
-        <span className="her-muted">{region === undefined ? `照片 ${photo.width}×${photo.height}` : `人物区 ${Math.round(region.width)}×${Math.round(region.height)}（照片 ${photo.width}×${photo.height}）`}</span>
+        <span className="her-muted">{region === undefined ? t(`照片 ${photo.width}×${photo.height}`, `Photo ${photo.width}×${photo.height}`) : t(`人物区 ${Math.round(region.width)}×${Math.round(region.height)}（照片 ${photo.width}×${photo.height}）`, `Character region ${Math.round(region.width)}×${Math.round(region.height)} (photo ${photo.width}×${photo.height})`)}</span>
       </div>
       <div ref={area} className="her-frame" onMouseDown={startBox}>
         <img src={photo.url} alt="" draggable={false} />
@@ -86,8 +88,8 @@ export function FrameScene({ projectId, sceneId, sceneName, onDone }: { projectI
         )}
       </div>
       <div className="her-row">
-        <button className="her-btn primary" disabled={region === undefined || saving} onClick={() => void save()}>{saving ? '正在保存…' : '保存人物区'}</button>
-        <button className="her-btn" onClick={onDone}>取消</button>
+        <button className="her-btn primary" disabled={region === undefined || saving} onClick={() => void save()}>{saving ? t('正在保存…', 'Saving…') : t('保存人物区', 'Save character region')}</button>
+        <button className="her-btn" onClick={onDone}>{t('取消', 'Cancel')}</button>
       </div>
       {error !== undefined && <p className="her-danger">{error}</p>}
     </div>

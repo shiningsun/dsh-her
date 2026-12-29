@@ -12,6 +12,7 @@ import { StackedView } from '../../body/renderer/stacked.ts'
 import type { ShowMedia } from '../dsh/web-body.ts'
 import { desktopOffered, type StateView } from './api.ts'
 import { chatBackgroundOn } from './Places.tsx'
+import { useT } from './i18n.tsx'
 
 type Tone = 'ok' | 'warn' | 'off'
 export type ShowTarget = 'places' | 'stage' | 'look' | 'library' | 'skin' | 'voice' | 'speak' | 'guide'
@@ -78,6 +79,7 @@ const py = (y: number) => SCREEN.top + SCREEN.height * y / 100
 type Talk = 'voice' | 'type'
 
 export function Showcase({ state, onGo }: { state: StateView; onGo: (target: ShowTarget) => void }) {
+  const t = useT()
   const [talk, setTalk] = useState<Talk>('voice')
   const body = state.body
   const places = state.places
@@ -87,7 +89,7 @@ export function Showcase({ state, onGo }: { state: StateView; onGo: (target: Sho
   const avatar = body.web.avatar
   const voiceOk = state.voice.speaking.status === 'ready'
   const lastLine = [...state.talk.lines].reverse().find(line => line.who === 'her')?.text
-  const said = lastLine === undefined ? '你回来啦～今天过得怎么样？' : [...lastLine].length > 30 ? `${[...lastLine].slice(0, 30).join('')}…` : lastLine
+  const said = lastLine === undefined ? t('你回来啦～今天过得怎么样？', 'Welcome back~ How was your day?') : [...lastLine].length > 30 ? `${[...lastLine].slice(0, 30).join('')}…` : lastLine
   const mac = state.platform === 'darwin'
 
   // Each place is in the picture exactly when it is switched on (and she is on).
@@ -107,33 +109,33 @@ export function Showcase({ state, onGo }: { state: StateView; onGo: (target: Sho
   const typing = talk === 'type' && !off
 
   const status = (on: boolean, has: boolean, name: string | undefined, none: string): { tone: Tone; text: string } =>
-    off ? { tone: 'off', text: '她关着' }
-      : !on ? { tone: 'off', text: '关着，在下面打开' }
+    off ? { tone: 'off', text: t('她关着', 'She is off') }
+      : !on ? { tone: 'off', text: t('关着，在下面打开', 'Off; turn it on below') }
       : !has ? { tone: 'warn', text: none }
-      : { tone: 'ok', text: name ?? '显示着' }
-  const noDesk = { tone: 'off' as const, text: '这台设备上没有桌面程序' }
-  const reply: { tone: Tone; text: string } = off ? { tone: 'off', text: '她关着' }
-    : typing ? { tone: 'ok', text: '打字时：在对话小条里，头顶不重复；同时出声' }
-    : bubbleAt === undefined ? { tone: voiceOk ? 'ok' : 'warn', text: '说话时：桌面和网页里都没开，只出声' }
-    : { tone: voiceOk ? 'ok' : 'warn', text: voiceOk ? '说话时：出声，字在她头顶' : '说话时：声音没准备好，只出字' }
+      : { tone: 'ok', text: name ?? t('显示着', 'Showing') }
+  const noDesk = { tone: 'off' as const, text: t('这台设备上没有桌面程序', 'No desktop app on this device') }
+  const reply: { tone: Tone; text: string } = off ? { tone: 'off', text: t('她关着', 'She is off') }
+    : typing ? { tone: 'ok', text: t('打字时：在对话小条里，头顶不重复；同时出声', 'When typing: in the chat bar only, not repeated above her head; with audio') }
+    : bubbleAt === undefined ? { tone: voiceOk ? 'ok' : 'warn', text: t('说话时：桌面和网页里都没开，只出声', 'When speaking: neither desktop nor web is enabled; audio only') }
+    : { tone: voiceOk ? 'ok' : 'warn', text: voiceOk ? t('说话时：出声，字在她头顶', 'When speaking: audio plays and text appears above her head') : t('说话时：声音没准备好，只出字', 'When speaking: audio is not ready; text only') }
 
   const all: Callout[] = [
-    { key: 'web', n: 1, title: 'dsh 对话背景', side: 'top', pos: px(54), at: { x: 38, y: 40 }, to: desktop === undefined ? 'library' : 'places', shown: webOn,
-      ...status(webOn, desktop !== undefined, desktop?.name, '还没有壁纸场景') },
-    { key: 'tray', n: 2, title: mac ? '菜单栏图标' : '托盘图标', side: 'top', pos: px(90), at: { x: 90, y: 2.4 }, to: 'places', shown: trayOn,
-      ...(offered ? { tone: trayOn ? 'ok' as const : 'off' as const, text: trayOn ? '点它出菜单' : '关着，在下面打开' } : noDesk) },
-    { key: 'dsh', n: 3, title: 'dsh 的皮肤', side: 'left', pos: 20, at: { x: 5, y: 15 }, to: 'skin', shown: true,
-      tone: state.skin === null ? 'off' : 'ok', text: state.skin ?? 'dsh 原样，可以换' },
-    { key: 'avatar', n: 4, title: 'dsh 对话框上', side: 'left', pos: 55, at: { x: 44.5, y: 61 }, to: avatar === undefined ? 'library' : 'stage', shown: avatarOn,
-      ...status(avatarOn, avatar !== undefined, '点它打开对话小条', '还没有头像素材') },
+    { key: 'web', n: 1, title: t('dsh 对话背景', 'dsh chat background'), side: 'top', pos: px(54), at: { x: 38, y: 40 }, to: desktop === undefined ? 'library' : 'places', shown: webOn,
+      ...status(webOn, desktop !== undefined, desktop?.name, t('还没有壁纸场景', 'No wallpaper scene yet')) },
+    { key: 'tray', n: 2, title: mac ? t('菜单栏图标', 'Menu bar icon') : t('托盘图标', 'Tray icon'), side: 'top', pos: px(90), at: { x: 90, y: 2.4 }, to: 'places', shown: trayOn,
+      ...(offered ? { tone: trayOn ? 'ok' as const : 'off' as const, text: trayOn ? t('点它出菜单', 'Click it to open the menu') : t('关着，在下面打开', 'Off; turn it on below') } : noDesk) },
+    { key: 'dsh', n: 3, title: t('dsh 的皮肤', 'dsh skin'), side: 'left', pos: 20, at: { x: 5, y: 15 }, to: 'skin', shown: true,
+      tone: state.skin === null ? 'off' : 'ok', text: state.skin ?? t('dsh 原样，可以换', 'Default dsh; can be changed') },
+    { key: 'avatar', n: 4, title: t('dsh 对话框上', 'On dsh chat box'), side: 'left', pos: 55, at: { x: 44.5, y: 61 }, to: avatar === undefined ? 'library' : 'stage', shown: avatarOn,
+      ...status(avatarOn, avatar !== undefined, t('点它打开对话小条', 'Click it to open the chat bar'), t('还没有头像素材', 'No avatar material yet')) },
     typing
-      ? { key: 'reply', n: 5, title: '她的回答', side: 'bottom', pos: px(barAt.at.x), at: barAt.at, to: 'speak', shown: true, ...reply }
-      : { key: 'reply', n: 5, title: '她的回答', side: 'right', pos: 36, at: bubbleAt?.at ?? { x: 88, y: 30 }, to: 'speak', shown: bubbleAt !== undefined && !off, ...reply },
-    { key: 'desktop', n: 6, title: '壁纸里', side: 'right', pos: 16, at: { x: 84, y: 11 }, to: wallpaperOn && desktop === undefined ? 'library' : state.stagePlaying ? 'stage' : 'look', shown: wallpaperOn,
-      ...(wallpaperFailed ? { tone: 'warn' as const, text: '壁纸未显示，请在下方重试' }
-        : offered ? status(wallpaperOn, desktop !== undefined, desktop?.name, '还没有桌面的图或视频') : noDesk) },
-    { key: 'pet', n: 7, title: '桌面上的她', side: 'right', pos: 63, at: { x: 91.5, y: 68 }, to: overlayOn && pet === undefined ? 'library' : state.stagePlaying ? 'stage' : 'look', shown: overlayOn,
-      ...(offered ? status(overlayOn, pet !== undefined, pet?.name, '还没有宠物的图或视频') : noDesk) },
+      ? { key: 'reply', n: 5, title: t('她的回答', 'Her reply'), side: 'bottom', pos: px(barAt.at.x), at: barAt.at, to: 'speak', shown: true, ...reply }
+      : { key: 'reply', n: 5, title: t('她的回答', 'Her reply'), side: 'right', pos: 36, at: bubbleAt?.at ?? { x: 88, y: 30 }, to: 'speak', shown: bubbleAt !== undefined && !off, ...reply },
+    { key: 'desktop', n: 6, title: t('壁纸里', 'In wallpaper'), side: 'right', pos: 16, at: { x: 84, y: 11 }, to: wallpaperOn && desktop === undefined ? 'library' : state.stagePlaying ? 'stage' : 'look', shown: wallpaperOn,
+      ...(wallpaperFailed ? { tone: 'warn' as const, text: t('壁纸未显示，请在下方重试', 'Wallpaper not shown; retry below') }
+        : offered ? status(wallpaperOn, desktop !== undefined, desktop?.name, t('还没有桌面的图或视频', 'No desktop image or video yet')) : noDesk) },
+    { key: 'pet', n: 7, title: t('桌面上的她', 'Her on the desktop'), side: 'right', pos: 63, at: { x: 91.5, y: 68 }, to: overlayOn && pet === undefined ? 'library' : state.stagePlaying ? 'stage' : 'look', shown: overlayOn,
+      ...(offered ? status(overlayOn, pet !== undefined, pet?.name, t('还没有宠物的图或视频', 'No pet image or video yet')) : noDesk) },
   ]
   // Something switched off: its label leads to the switches under the picture.
   const callouts = all.map(c => (c.shown || c.key === 'dsh' || c.key === 'reply' ? c : { ...c, to: 'places' as const }))
@@ -148,25 +150,25 @@ export function Showcase({ state, onGo }: { state: StateView; onGo: (target: Sho
   return (
     <section className="her-card her-show">
       <div className="her-row her-show-head">
-        <h2>她现在的样子</h2>
-        <span className="her-faint her-grow">真正在显示的图和视频。点文字去设置；下面的开关打开哪儿，她就出现在哪儿。</span>
-        <span className="her-seg" role="group" aria-label="你怎么跟她说">
-          <button className={talk === 'voice' ? 'on' : ''} aria-pressed={talk === 'voice'} onClick={() => setTalk('voice')}>说话时</button>
-          <button className={talk === 'type' ? 'on' : ''} aria-pressed={talk === 'type'} onClick={() => setTalk('type')}>打字时</button>
+        <h2>{t('她现在的样子', 'How she looks now')}</h2>
+        <span className="her-faint her-grow">{t('真正在显示的图和视频。点文字去设置；下面的开关打开哪儿，她就出现在哪儿。', 'The actual images and videos on display. Click text to configure; use the switches below to choose where she appears.')}</span>
+        <span className="her-seg" role="group" aria-label={t('你怎么跟她说', 'How you talk to her')}>
+          <button className={talk === 'voice' ? 'on' : ''} aria-pressed={talk === 'voice'} onClick={() => setTalk('voice')}>{t('说话时', 'When speaking')}</button>
+          <button className={talk === 'type' ? 'on' : ''} aria-pressed={talk === 'type'} onClick={() => setTalk('type')}>{t('打字时', 'When typing')}</button>
         </span>
       </div>
       <div className="her-show-stage">
         <div className="her-show-screen">
           {wallpaperOn && desktop !== undefined && <span className="her-show-desk"><Media media={desktop} className="her-show-fill cover" /></span>}
-          {wallpaperOn && desktop === undefined && <span className="her-show-desk none">壁纸里还没有图或视频</span>}
-          <div className="her-show-menubar"><i /><i /><i /><span className="her-grow" />{trayOn && <b>她</b>}<em>9:41</em></div>
+          {wallpaperOn && desktop === undefined && <span className="her-show-desk none">{t('壁纸里还没有图或视频', 'No image or video in the wallpaper yet')}</span>}
+          <div className="her-show-menubar"><i /><i /><i /><span className="her-grow" />{trayOn && <b>{t('她', 'Her')}</b>}<em>9:41</em></div>
           <div className="her-show-dsh">
             <div className="her-show-side"><i /><i className="on" /><i /><i /></div>
             <div className="her-show-chat">
               {webOn && desktop !== undefined && <span className="her-show-webbg" style={{ ['--veil' as string]: `${body.web.veil.dim}%`, ['--soft' as string]: `${body.web.veil.blur / 4}px` }}><Media media={desktop} className="her-show-fill cover" /></span>}
               <p className="you" /><p /><p className="short" /><p className="you short" />
               <div className="her-show-box">
-                <span>想和她说点什么…</span>
+                <span>{t('想和她说点什么…', 'Say something to her…')}</span>
                 {avatarOn && (
                   <span className={`her-show-ava${avatar === undefined ? ' none' : ''}`}>
                     {avatar?.videoUrl !== undefined ? <video src={avatar.videoUrl} muted loop autoPlay playsInline />
@@ -179,16 +181,16 @@ export function Showcase({ state, onGo }: { state: StateView; onGo: (target: Sho
           </div>
           {overlayOn && figure('her-show-pet')}
           {!typing && bubbleAt !== undefined && !off && (
-            <div className="her-show-bubble" style={{ right: `${bubbleAt.right}%`, bottom: `${bubbleAt.bottom}%` }}><em>「我回来了」</em>{said}</div>
+            <div className="her-show-bubble" style={{ right: `${bubbleAt.right}%`, bottom: `${bubbleAt.bottom}%` }}><em>{t('「我回来了」', '“I’m back”')}</em>{said}</div>
           )}
           {typing && (
             <div className="her-show-bar" style={{ right: `${barAt.right}%` }}>
-              <p className="you">我回来了</p>
+              <p className="you">{t('我回来了', 'I’m back')}</p>
               <p>{said}</p>
-              <div className="her-show-bar-row"><span>打字，或按住话筒说</span><i /><i className="send" /></div>
+              <div className="her-show-bar-row"><span>{t('打字，或按住话筒说', 'Type, or hold the microphone to speak')}</span><i /><i className="send" /></div>
             </div>
           )}
-          {off && <span className="her-show-offchip">她关着</span>}
+          {off && <span className="her-show-offchip">{t('她关着', 'She is off')}</span>}
           {callouts.filter(c => c.shown).map(c => <span key={c.key} className={`her-show-mark ${c.tone}`} style={{ left: `${c.at.x}%`, top: `${c.at.y}%` }}>{c.n}</span>)}
         </div>
         <svg className="her-show-lines" aria-hidden="true">
@@ -210,21 +212,22 @@ export function Showcase({ state, onGo }: { state: StateView; onGo: (target: Sho
 
 /** Her 三视图 on 总览: the one picture every other picture and clip of her is made from. */
 export function SheetCard({ state, onGo }: { state: StateView; onGo: (target: ShowTarget) => void }) {
+  const t = useT()
   const sheet = state.sheet
   return (
     <section className="her-card her-sheet">
       <div className="her-sheet-pic">
         {sheet === null
-          ? <button className="her-sheet-none" onClick={() => onGo('guide')}><b>还没有三视图</b><span>正面、侧面、背面，画在一张图里。照着「素材指南」做一张，传到素材库。</span></button>
-          : <a href={sheet.url} target="_blank" rel="noreferrer" title="点开看大图"><img src={sheet.url} alt={`${state.character.name} 的三视图`} /></a>}
+          ? <button className="her-sheet-none" onClick={() => onGo('guide')}><b>{t('还没有三视图', 'No character sheet yet')}</b><span>{t('正面、侧面、背面，画在一张图里。照着「素材指南」做一张，传到素材库。', 'Front, side, and back views in one image. Follow the “Material Guide” to make one, then upload it to the material library.')}</span></button>
+          : <a href={sheet.url} target="_blank" rel="noreferrer" title={t('点开看大图', 'Open full-size image')}><img src={sheet.url} alt={`${state.character.name}${t(' 的三视图', "'s character sheet")}`} /></a>}
       </div>
       <div className="her-sheet-text">
-        <h2>{state.character.name} 的三视图</h2>
-        <p className="her-muted">她的基础形象。头像、桌面、宠物的每一张图、每一段视频，都拿这张当参考来做，所以她在哪儿都是同一个人。</p>
-        <div className="her-sheet-flow" aria-hidden="true"><span>定妆照</span><i /><span className="on">三视图</span><i /><span>头像</span><span>桌面</span><span>宠物</span><span>开机动画</span></div>
+        <h2>{state.character.name}{t(' 的三视图', "'s character sheet")}</h2>
+        <p className="her-muted">{t('她的基础形象。头像、桌面、宠物的每一张图、每一段视频，都拿这张当参考来做，所以她在哪儿都是同一个人。', 'Her base appearance. Every avatar, desktop, and pet image or clip uses this as a reference, so she remains the same person everywhere.')}</p>
+        <div className="her-sheet-flow" aria-hidden="true"><span>{t('定妆照', 'Reference portrait')}</span><i /><span className="on">{t('三视图', 'Character sheet')}</span><i /><span>{t('头像', 'Avatar')}</span><span>{t('桌面', 'Desktop')}</span><span>{t('宠物', 'Pet')}</span><span>{t('开机动画', 'Opening animation')}</span></div>
         <div className="her-row">
-          <button className="her-btn primary" onClick={() => onGo('guide')}>素材指南：尺寸和提示词</button>
-          <button className="her-btn" onClick={() => onGo('library')}>{sheet === null ? '上传三视图' : '换一张'}</button>
+          <button className="her-btn primary" onClick={() => onGo('guide')}>{t('素材指南：尺寸和提示词', 'Material Guide: sizes and prompts')}</button>
+          <button className="her-btn" onClick={() => onGo('library')}>{sheet === null ? t('上传三视图', 'Upload character sheet') : t('换一张', 'Change image')}</button>
         </div>
       </div>
     </section>

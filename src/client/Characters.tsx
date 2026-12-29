@@ -7,6 +7,7 @@
 import { useState } from 'react'
 import { herApi, type StateView } from './api.ts'
 import { Icon } from './icons.tsx'
+import { useT } from './i18n.tsx'
 import type { Apply } from './parts.tsx'
 
 /** The page waits for the brain to come back as her (it is away for a moment). */
@@ -35,6 +36,7 @@ export async function switchCharacter(cid: string, name: string): Promise<string
 }
 
 export function CharacterStrip({ state, apply }: { state: StateView; apply: Apply }) {
+  const t = useT()
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
   const [copy, setCopy] = useState(false)
@@ -59,49 +61,49 @@ export function CharacterStrip({ state, apply }: { state: StateView; apply: Appl
     if (!result.ok) return setError(result.message)
     setAdding(false)
     setName('')
-    listener?.({ cid: result.cid, name: name.trim() === '' ? '新人物' : name.trim(), at: Date.now() })
+    listener?.({ cid: result.cid, name: name.trim() === '' ? t('新人物', 'New character') : name.trim(), at: Date.now() })
   }
 
   return (
     <section className="her-people-box">
-      <div className="her-people" role="list" aria-label="人物">
+      <div className="her-people" role="list" aria-label={t('人物', 'Characters')}>
         {state.characters.map(c => (
           <div key={c.cid} role="listitem" className={`her-person${c.active ? ' on' : ''}`}>
-            <button className="her-person-main" disabled={busy} aria-current={c.active ? 'true' : undefined} onClick={() => void use(c.cid, c.name)} title={c.active ? '正在用她' : `换成 ${c.name}`}>
+            <button className="her-person-main" disabled={busy} aria-current={c.active ? 'true' : undefined} onClick={() => void use(c.cid, c.name)} title={c.active ? t('正在用她', 'Currently in use') : `${t('换成', 'Switch to')} ${c.name}`}>
               <span className="her-person-ava">
                 {c.active && avatar?.videoUrl !== undefined ? <video src={avatar.videoUrl} muted loop autoPlay playsInline />
                   : c.active && avatar !== undefined && avatar.url !== '' ? <img src={avatar.url} alt="" />
-                  : <i>{[...c.name][0] ?? '她'}</i>}
+                  : <i>{[...c.name][0] ?? t('她', 'Her')}</i>}
               </span>
               <b>{c.name}</b>
-              <small>{c.active ? '正在用' : c.line === '' ? '点一下换成她' : c.line}</small>
+              <small>{c.active ? t('正在用', 'In use') : c.line === '' ? t('点一下换成她', 'Click to switch to her') : c.line}</small>
             </button>
             {!c.active && !c.first && (
               asking === c.cid
-                ? <span className="her-person-ask">删掉她？<button className="her-btn small" onClick={() => void apply(herApi.characterRemove(c.cid)).then(() => setAsking(undefined))}>删</button><button className="her-btn small" onClick={() => setAsking(undefined)}>不删</button></span>
-                : <button className="her-person-x" aria-label={`删掉 ${c.name}`} title="删掉这个人物（她的记忆和对话会留在 characters/.removed 里）" onClick={() => setAsking(c.cid)}>×</button>
+                ? <span className="her-person-ask">{t('删掉她？', 'Delete her?')}<button className="her-btn small" onClick={() => void apply(herApi.characterRemove(c.cid)).then(() => setAsking(undefined))}>{t('删', 'Delete')}</button><button className="her-btn small" onClick={() => setAsking(undefined)}>{t('不删', 'Keep')}</button></span>
+                : <button className="her-person-x" aria-label={`${t('删掉', 'Delete')} ${c.name}`} title={t('删掉这个人物（她的记忆和对话会留在 characters/.removed 里）', 'Delete this character (her memories and conversations will remain in characters/.removed)')} onClick={() => setAsking(c.cid)}>×</button>
             )}
           </div>
         ))}
         {!adding && state.characters.length < 12 && (
           <button className="her-person add" onClick={() => setAdding(true)}>
             <span className="her-person-ava"><Icon name="plus" /></span>
-            <b>新人物</b>
-            <small>再设一个不同的她</small>
+            <b>{t('新人物', 'New character')}</b>
+            <small>{t('再设一个不同的她', 'Create another version of her')}</small>
           </button>
         )}
       </div>
       {adding && (
         <div className="her-people-new">
-          <input className="her-input" autoFocus value={name} maxLength={20} placeholder="她叫什么（可以先空着）" onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void add() }} />
-          <label className="her-check"><input type="checkbox" checked={copy} onChange={e => setCopy(e.target.checked)} />照着 {state.character.name} 复制一份（人设、模型、形象）</label>
+          <input className="her-input" autoFocus value={name} maxLength={20} placeholder={t('她叫什么（可以先空着）', 'What is her name? (you can leave this blank)')} onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void add() }} />
+          <label className="her-check"><input type="checkbox" checked={copy} onChange={e => setCopy(e.target.checked)} />{t('照着', 'Copy')} {state.character.name}{t(' 复制一份（人设、模型、形象）', ' (persona, model, and appearance)')}</label>
           <span className="her-grow" />
-          <button className="her-btn" onClick={() => setAdding(false)}>算了</button>
-          <button className="her-btn primary" disabled={busy} onClick={() => void add()}>建好，换成她</button>
+          <button className="her-btn" onClick={() => setAdding(false)}>{t('算了', 'Cancel')}</button>
+          <button className="her-btn primary" disabled={busy} onClick={() => void add()}>{t('建好，换成她', 'Create and switch to her')}</button>
         </div>
       )}
       {error !== undefined && <p className="her-error">{error}</p>}
-      <p className="her-muted her-people-note">人设、声音、模型、设计图（连同素材、开机动画、对话背景）、皮肤、记忆、对话都跟着人物走。外接的语音服务、声音插件和像素动画是大家共用的。</p>
+      <p className="her-muted her-people-note">{t('人设、声音、模型、设计图（连同素材、开机动画、对话背景）、皮肤、记忆、对话都跟着人物走。外接的语音服务、声音插件和像素动画是大家共用的。', 'Persona, voice, model, design (including materials, opening animation, and chat background), skin, memories, and conversations belong to each character. External voice services, voice plugins, and pixel animations are shared by everyone.')}</p>
     </section>
   )
 }

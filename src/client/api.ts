@@ -9,6 +9,7 @@ import { isRemotePage } from '../core/where.ts'
 import type { LookProject, WorkshopCard } from '../core/workshop.ts'
 import type { ProjectStatus } from '../dsh/workshop.ts'
 import type { ClipUse, ClipsView } from '../pack/types.ts'
+import { t } from './i18n.ts'
 
 export type { PixelsView, SkinsView, StageView, StateView, VoicesView }
 export type { DraftSummary, DraftView, ChatView }
@@ -41,7 +42,7 @@ async function post<T>(path: string, body: Record<string, unknown> = {}): Promis
     })
     const value = await res.json().catch(() => null) as Result<T> | null
     // This page is newer than the plugin running behind it: an update waits for a restart.
-    if (res.status === 404) return { ok: false, message: '这个功能要重启 dsh 才能用：插件更新过，dsh 还在运行旧版本。请完全退出 dsh，再重新打开。' }
+    if (res.status === 404) return { ok: false, message: t('这个功能要重启 dsh 才能用：插件更新过，dsh 还在运行旧版本。请完全退出 dsh，再重新打开。', 'Restart dsh to use this feature: the plugin was updated, but dsh is still running the old version. Fully exit dsh, then open it again.') }
     if (value === null) return { ok: false, message: `HTTP ${res.status}` }
     return value
   } catch (error) {
@@ -60,6 +61,7 @@ export const desktopHere = (body: StateView['body']) => body.connected && !remot
 
 export const herApi = {
   state: () => post<WithState>('/state'),
+  toolsSet: (allow: string[]) => post<WithState>('/tools/set', { allow }),
   saveCharacter: (patch: Record<string, unknown>) => post<WithState>('/character', patch),
   expandPersona: (input: { name: string; idea: string; callYou: string; pronoun: string }) => post<{ persona: string }>('/persona/expand', input),
   tryPersona: (input: { name: string; persona: string; callYou: string; pronoun: string; history: Array<{ who: 'you' | 'her'; text: string }>; message: string }) =>
@@ -92,6 +94,7 @@ export const herApi = {
   webSet: (mode: 'auto' | 'on' | 'off') => post<WithState>('/web/set', { mode }),
   webPlace: (change: { place?: 'pet' | 'background'; scope?: 'page' | 'chat' }) => post<WithState>('/web/place', change),
   webVeil: (change: { dim?: number; blur?: number }) => post<WithState>('/web/veil', change),
+  wake: (change: Partial<Omit<StateView['wake'], 'ignored'>>) => post<WithState>('/wake', change),
   places: (change: Partial<StateView['places']>) => post<WithState>('/places', change),
   pluginLatest: () => post<{ latest: string; updateAvailable: boolean }>('/update/plugin-latest'),
   mingInstall: () => post<WithState>('/voice/ming/install'),

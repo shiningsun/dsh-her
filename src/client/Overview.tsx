@@ -9,11 +9,13 @@ import { useEffect, useRef, useState } from 'react'
 import { herApi, type SkinsView } from './api.ts'
 import type { Section as SettingsSection } from './settings-nav.ts'
 import { Icon } from './icons.tsx'
+import { useT } from './i18n.tsx'
 import { inkOf, PixelFrame } from './pixel/host.ts'
 import type { PixelLook } from '../core/pixel.ts'
 
 /** A 像素动画 playing over and over in a box. */
 export function Loop({ id, look, opacity = 1 }: { id: string; look: PixelLook; opacity?: number }) {
+  const t = useT()
   const box = useRef<HTMLDivElement>(null)
   const [problem, setProblem] = useState(false)
   useEffect(() => {
@@ -31,7 +33,7 @@ export function Loop({ id, look, opacity = 1 }: { id: string; look: PixelLook; o
       frame.destroy()
     }
   }, [id, look.style, look.color, look.size, look.fit, opacity])
-  return <div ref={box} className="her-ov-play">{problem && <span className="her-danger">播不了</span>}</div>
+  return <div ref={box} className="her-ov-play">{problem && <span className="her-danger">{t('播不了', 'Cannot play')}</span>}</div>
 }
 
 /** The opening clip as dsh's page plays it: a 像素动画, a skin's clip, or one from the 素材库. */
@@ -60,22 +62,23 @@ export interface Tile {
 
 /** Every page, grouped as the menu is, with what it is set to now. */
 export function AllSettings({ groups, go, foot }: { groups: Array<{ title: string; tiles: Tile[] }>; go: (to: Section) => void; foot?: string }) {
+  const t = useT()
   return (
     <section className="her-card">
-      <h2>全部设置</h2>
+      <h2>{t('全部设置', 'All settings')}</h2>
       {groups.map(group => (
         <div key={group.title} className="her-ov-group">
           <div className="her-ov-title">{group.title}</div>
           <div className="her-tiles">
             {group.tiles.map(tile => (
               <div key={tile.label} className={`her-tile her-ov-tile${tile.toggle === undefined ? '' : ' has-toggle'}${tile.feature === true ? ' feature' : ''}`}>
-                <button className="her-ov-go" onClick={() => go(tile.to)} aria-label={`${tile.label}：${tile.value}`}>
+                <button className="her-ov-go" onClick={() => go(tile.to)} aria-label={`${tile.label}${t('：', ': ')}${tile.value}`}>
                   <Icon name={tile.icon} />
                   <span className="her-tile-label">{tile.label}</span>
                   <span className="her-tile-value" title={tile.value}>{tile.value}</span>
                 </button>
                 {tile.toggle !== undefined && (
-                  <input type="checkbox" aria-label={`${tile.label}开关`} checked={tile.toggle.on} disabled={tile.toggle.disabled} onChange={e => tile.toggle!.set(e.target.checked)} />
+                  <input type="checkbox" aria-label={`${tile.label}${t('开关', ' toggle')}`} checked={tile.toggle.on} disabled={tile.toggle.disabled} onChange={e => tile.toggle!.set(e.target.checked)} />
                 )}
               </div>
             ))}

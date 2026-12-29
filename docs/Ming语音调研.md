@@ -1,108 +1,108 @@
-# 调研：本地部署 Ming-3.0-tts（2026-10-31）
+# Research: Local Deployment of Ming-3.0-tts (2026-10-31)
 
-> 还没写进插件。数字除了「本机实测」一节，都来自官方或移植方的说明。
+> Not yet integrated into the plugin. Except for the "Local Measurements" section, all figures come from the official project or the port authors.
 
-## 它是什么
+## What It Is
 
-- 蚂蚁 inclusionAI 2026 年 10 月开源的语音合成模型，**MIT 许可**（可以商用、可以随插件分发下载地址）。
-- 两个版本：
-  - **0.5B**：普通的小模型，基于 Qwen2.5-0.5B。
-  - **tiny**：MoE，总共 7.9B、每次用 1.3B。中文质量和 0.5B 差不多，能做多人播客。
-- 中文、英文，加德、西、法、韩、日；还能说四川话、粤语。输出 44.1 kHz 单声道。
-- 中文错字率 0.80%（seed-tts-eval），在 Artificial Analysis 的开源模型里，"可控声音"排第一。
-- 对她最有用的几项：
-  - **克隆**：给一小段参考录音和它的文字，就能用这个声音说任何话。
-  - **声音设计**：用一句话描述声音（"二十多岁、温柔、有点慵懒的女声"），不用参考录音。
-  - **内置声音**：比如 灵小柔、灵楷。
-  - **情绪、语速、音高、音量**：可以分别控制。
-  - **14 种插在文字里的标记**：叹气、笑、咳嗽、犹豫、惊讶等，比如 `[Sigh] 雨还没停。`。
+- A speech-synthesis model open-sourced by Ant's inclusionAI in October 2026 under the **MIT license** (commercial use is permitted, and download addresses can be distributed with the plugin).
+- Two versions:
+  - **0.5B**: a conventional small model based on Qwen2.5-0.5B.
+  - **tiny**: MoE, with 7.9B total parameters and 1.3B active per run. Its Chinese quality is comparable to 0.5B, and it supports multi-speaker podcasts.
+- Supports Chinese and English, plus German, Spanish, French, Korean, and Japanese; it can also speak Sichuanese and Cantonese. Outputs 44.1 kHz mono audio.
+- Chinese character error rate of 0.80% (seed-tts-eval); ranked first for "controllable voice" among open-source models on Artificial Analysis.
+- The features most useful for her:
+  - **Cloning**: provide a short reference recording and its transcript, then use that voice to say anything.
+  - **Voice design**: describe a voice in one sentence ("a gentle, slightly languid female voice in her twenties"), with no reference recording required.
+  - **Built-in voices**: for example, 灵小柔 and 灵楷.
+  - **Emotion, speech rate, pitch, and volume**: independently controllable.
+  - **14 types of inline text markers**: sighing, laughing, coughing, hesitation, surprise, etc.; for example, `[Sigh] 雨还没停。`.
 
-## 官方代码在 Mac 上不能直接用
+## The Official Code Does Not Run Directly on Mac
 
-- 官方只在 NVIDIA H800、H20 上测过，固定用 torch 2.6、CUDA 12.4、transformers 4.46.3。
-- 代码里默认用 `cuda:0`，有 3 处把 `autocast` 写死成 cuda，也没有提到 Mac。
-- 适合有 NVIDIA 显卡的 Windows 或 Linux 用户，不适合我们的主要用户。
+- It has been officially tested only on NVIDIA H800 and H20, with torch 2.6, CUDA 12.4, and transformers 4.46.3 pinned.
+- The code defaults to `cuda:0`, hard-codes `autocast` to cuda in 3 places, and does not mention Mac.
+- It is suitable for Windows or Linux users with an NVIDIA GPU, but not for our primary users.
 
-## 在用户电脑上跑的三条路
+## Three Ways to Run It on a User's Computer
 
-| 路子 | 平台 | 大小 / 内存 | 速度（RTF，越小越快） | 现状 |
+| Approach | Platform | Size / memory | Speed (RTF; lower is faster) | Status |
 |---|---|---|---|---|
-| **MLX**：`mlx-audio` ≥ 0.6.1 加 `mlx-community/Ming-3.0-tts-0.5B-8bit` | 只能 Apple 芯片的 Mac | 模型 1.6 GB，运行时内存峰值 2.2 GB | M4 Pro 上 0.39 | 能用：克隆、内置声音、声音设计（`--instruct`）、情绪都支持。有一个 OpenAI 兼容的服务模式 `mlx_audio.server`。缺点见下 |
-| **audio.cpp**：GGUF，`audio-cpp/Ming-3.0-TTS-0.5B-GGUF` | 主要是 NVIDIA；Metal 没提 | q8 1.74 GB，显存约 1.9 GB | RTX 5090 上 0.17（比官方 Python 快 3.9 倍） | 不需要 Python。适合以后的 Windows 版 |
-| **ONNX**：`onnx-community/Ming-3.0-tts-0.5B-ONNX` | 理论上哪里都行（我们已经在用 onnxruntime） | 没写 | 没测 | 只是导出，作者写明 `EXPORTED_NOT_VALIDATED`。提示词拼接、流匹配、停止判断都要自己写，现在不考虑 |
+| **MLX**: `mlx-audio` ≥ 0.6.1 plus `mlx-community/Ming-3.0-tts-0.5B-8bit` | Apple silicon Mac only | 1.6 GB model, 2.2 GB peak runtime memory | 0.39 on M4 Pro | Works: cloning, built-in voices, voice design (`--instruct`), and emotion are supported. Has an OpenAI-compatible server mode, `mlx_audio.server`. See disadvantages below |
+| **audio.cpp**: GGUF, `audio-cpp/Ming-3.0-TTS-0.5B-GGUF` | Primarily NVIDIA; Metal is not mentioned | q8 1.74 GB, approximately 1.9 GB VRAM | 0.17 on RTX 5090 (3.9× faster than official Python) | No Python required. Suitable for a future Windows version |
+| **ONNX**: `onnx-community/Ming-3.0-tts-0.5B-ONNX` | Theoretically any platform (we already use onnxruntime) | Not specified | Not tested | Export only; the author explicitly marks it `EXPORTED_NOT_VALIDATED`. Prompt assembly, flow matching, and stopping logic would all have to be implemented ourselves, so it is not under consideration now |
 
-MLX 版的已知问题（移植方写明的）：
+Known issues with the MLX version (documented by the port authors):
 
-- 没有移植文字规范化，数字要先写成汉字（"3 点"→"三点"）。这一步我们自己在 Node 里做就行。
-- 偶尔停不下来，结尾会有一点低噪音。要裁掉结尾的静音，必要时换个随机种子重来。
-- 克隆只用参考录音和文字，还没用上声纹向量。相似度可能比官方版差一点。
+- Text normalization has not been ported, so numbers must first be written as Chinese characters ("3 点"→"三点"). We can handle this step ourselves in Node.
+- It occasionally fails to stop, leaving some low-level noise at the end. Trailing silence must be trimmed, and a different random seed used to retry if necessary.
+- Cloning uses only the reference recording and transcript; speaker embeddings are not yet used. Similarity may be slightly lower than in the official version.
 
-## 放进 dsh-her 会是什么样
+## What Integration into dsh-her Would Look Like
 
-现在的声音有三种：本地的 kokoro（sherpa-onnx，快，但声音一般）、Edge（要联网，不是官方接口）、百炼 CosyVoice（云端，要 key）。Ming 可以做第四种：**本地、离线、免费、能克隆、有情绪**，只给 Apple 芯片的 Mac。
+There are currently three voice options: local kokoro (sherpa-onnx; fast but mediocre-sounding), Edge (requires networking and is not an official API), and Bailian CosyVoice (cloud, requires a key). Ming could be a fourth: **local, offline, free, cloneable, and emotional**, available only on Apple silicon Macs.
 
-建议的做法（先讨论，不急着写）：
+Recommended approach (for discussion first; no immediate implementation):
 
-1. **安装**：和 Edge 一样，用已经有的 uv（固定版本、校验过）建一个独立的 Python 环境 `<home>/ming`，装固定版本的 `mlx-audio`。
-   - 模型从 Hugging Face 下载，国内可以从 ModelScope 下载。
-   - 设置里点一下才装，要写明"大约下载 2 GB，占用 2 GB 内存"。删掉这个文件夹就是卸载。
-2. **常驻进程**：不能像 Edge 那样一句启动一次（加载模型要好几秒）。
-   - 起一个常驻的 Python 进程，模型只加载一次，通过 stdin/stdout 一行一个 JSON 收发句子。
-   - 也可以直接用 `mlx_audio.server`。但它的 HTTP 接口能不能传克隆和情绪参数还要确认，所以倾向自己写一个几十行的小脚本。
-3. **她的声音要固定**：每次用声音设计生成，声音都会有点不一样。
-   - 做法是在设置里先"设计"几次，用户挑一个满意的，保存成参考录音 `<home>/voice/ming-ref.wav`。
-   - 以后都用克隆。也可以直接用内置的 灵小柔。
-   - 克隆真人声音要本人同意，和外形的规矩一样。
-4. **情绪跟着大脑走**：大脑已经会给出 happy、shy、sleepy 这些动作提示，可以顺手映射成 Ming 的情绪参数。叹气、笑这些标记，可以让大脑在合适的时候写进回复里。
-5. **延迟**：它不是流式的，一句话要整句合成完才能播。
-   - 按 RTF 0.4–0.8 算（M1 Pro 应该比 M4 Pro 慢），一句 3 秒的话要等 1.2–2.4 秒。和 Edge 现在的 2.5 秒差不多。
-   - 语音队列已经会提前合成下一句，所以主要影响的是第一句。可以让第一句尽量短。
+1. **Installation**: as with Edge, use the existing uv (pinned version and verified) to create an isolated Python environment at `<home>/ming` and install a pinned version of `mlx-audio`.
+   - Download the model from Hugging Face, or from ModelScope in mainland China.
+   - Install only after a click in Settings, with a clear notice: "Approximately 2 GB to download and 2 GB of memory required." Delete this folder to uninstall.
+2. **Resident process**: it cannot start once per sentence like Edge because loading the model takes several seconds.
+   - Start a resident Python process, load the model only once, and exchange sentences as one JSON object per line over stdin/stdout.
+   - Alternatively, use `mlx_audio.server` directly. However, whether its HTTP API accepts cloning and emotion parameters still needs confirmation, so a small custom script of a few dozen lines is preferred.
+3. **Her voice must remain consistent**: each voice-design generation produces a slightly different voice.
+   - The approach is to "design" several candidates in Settings, let the user select a satisfactory one, and save it as a reference recording at `<home>/voice/ming-ref.wav`.
+   - Use cloning thereafter. The built-in 灵小柔 can also be used directly.
+   - Cloning a real person's voice requires their consent, following the same rule as appearances.
+4. **Emotion follows the brain**: the brain already produces action cues such as happy, shy, and sleepy, which can readily be mapped to Ming's emotion parameters. The brain can insert markers such as sighs and laughter into replies at appropriate points.
+5. **Latency**: it is not streaming; a complete sentence must be synthesized before playback.
+   - At an RTF of 0.4–0.8 (M1 Pro should be slower than M4 Pro), a 3-second sentence takes 1.2–2.4 seconds to synthesize. This is comparable to Edge's current 2.5 seconds.
+   - The speech queue already synthesizes the next sentence ahead of time, so this mainly affects the first sentence. The first sentence can be kept short.
 
-## 本机实测（2026-10-31，M1 Pro 32 GB，mlx-audio 0.6.3，`mlx-community/Ming-3.0-tts-0.5B-8bit`）
+## Local Measurements (2026-10-31, M1 Pro 32 GB, mlx-audio 0.6.3, `mlx-community/Ming-3.0-tts-0.5B-8bit`)
 
-**安装**：
-- 用 uv 建 Python 3.12 环境并装 mlx-audio，23 秒，环境 439 MB（下载缓存另有 459 MB，可以删）。
-- 下载模型 88 秒，1.5 GB。
+**Installation**:
+- Creating the Python 3.12 environment with uv and installing mlx-audio took 23 seconds; the environment was 439 MB (plus a separate 459 MB download cache that can be deleted).
+- Downloading the model took 88 seconds; it was 1.5 GB.
 
-**速度和内存**：
+**Speed and memory**:
 
-| 项 | 结果 |
+| Item | Result |
 |---|---|
-| 加载模型 | 3.4 秒 |
-| 加载后的第一句 | 4.9 秒（预热；常驻进程加载完先空说一句就行） |
-| 之后：从开始合成到能播 | 12 字 1.5 秒，25 字 2.3–3.4 秒，55 字 5.3 秒 |
-| RTF（合成时间 ÷ 声音长度） | 0.57–0.66，比 M4 Pro 的 0.39 慢 |
-| 流匹配步数 10 → 5 | RTF 0.35，25 字 1.7 秒；音质要听了再说 |
-| 长句分段输出（`stream=True`，按 24 字分段） | 55 字的第一段 2.5 秒就能播（整句要 6.1 秒） |
-| 内存 | 加载后 1.6 GB，说话时峰值 1.9 GB，进程总占用 2.0 GB |
+| Load model | 3.4 seconds |
+| First sentence after loading | 4.9 seconds (warm-up; the resident process can simply speak a dummy sentence after loading) |
+| Subsequent sentences: start of synthesis to playable audio | 12 characters: 1.5 seconds; 25 characters: 2.3–3.4 seconds; 55 characters: 5.3 seconds |
+| RTF (synthesis time ÷ audio duration) | 0.57–0.66, slower than M4 Pro's 0.39 |
+| Flow-matching steps 10 → 5 | RTF 0.35; 25 characters in 1.7 seconds; audio quality still needs a listening test |
+| Segmented output for long sentences (`stream=True`, 24 characters per segment) | The first segment of a 55-character sentence was playable in 2.5 seconds (the full sentence took 6.1 seconds) |
+| Memory | 1.6 GB after loading, 1.9 GB peak while speaking, 2.0 GB total process usage |
 
-**说得对不对**：用 dsh-her 自己的识别（SenseVoice）把 20 段转回文字核对。
-- 几乎全对：内置声音、声音设计、克隆、带情绪的克隆都没有错字。
-- `灵恬` 有一处"别又"→"别有"，读音一样，可能是识别的问题。
-- 数字会按字读："2个小时"读成"二个小时"，说明文字规范化没移植，要我们自己先把数字转成汉字。
-- 加了 `[Sigh]` 的那句，识别结果是"我还没停呢"（原文"雨还没停呢"），叹气可能盖住了"雨"字。
-- 长句分段输出的结尾识别成"什么都不行啊"，要听一下是不是分段处接得不好。
+**Accuracy**: dsh-her's own recognition (SenseVoice) was used to transcribe 20 clips back to text for comparison.
+- Almost entirely correct: built-in voices, voice design, cloning, and emotional cloning produced no incorrect characters.
+- `灵恬` had one "别又"→"别有" substitution. The pronunciation is identical, so this may be a recognition error.
+- Numbers are read digit by digit: "2个小时" is read as "二个小时", confirming that text normalization was not ported and that we must convert numbers to Chinese characters ourselves first.
+- The sentence with `[Sigh]` added was recognized as "我还没停呢" (the original was "雨还没停呢"); the sigh may have masked "雨".
+- The ending of the segmented long-sentence output was recognized as "什么都不行啊"; a listening test is needed to determine whether the segments join poorly.
 
-**声音**：试了 `灵小柔`、`灵风信`（中性、高兴、悲伤）、`灵雨汐`、`灵梦`、`灵恬`、`灵婉`、声音设计、用设计出来的声音再克隆，听感要你来判断。
-- 官方声音表里写明适合"女朋友、深夜聊天"的有：`灵风信`、`灵雨汐`、`灵梦`、`灵恬`、`灵婉`、`灵小汐`。
-- 其中 `灵风信`、`灵雨汐` 这类自带情绪版本（`_高兴`、`_悲伤`、`_生气` 等），大脑给的动作提示可以直接对应过去。
+**Voices**: tested `灵小柔`, `灵风信` (neutral, happy, sad), `灵雨汐`, `灵梦`, `灵恬`, `灵婉`, voice design, and cloning a designed voice; you will need to judge the perceived quality.
+- The official voice table identifies the following as suitable for a "girlfriend" or "late-night chat": `灵风信`, `灵雨汐`, `灵梦`, `灵恬`, `灵婉`, and `灵小汐`.
+- Of these, voices such as `灵风信` and `灵雨汐` include emotional variants (`_高兴`, `_悲伤`, `_生气`, etc.), which can map directly to the brain's action cues.
 
-**结论**：在 M1 Pro 上能用。
-- 每句的等待和 Edge 差不多（Edge 约 2.5 秒），但不用联网，声音更多、能表达情绪。
-- 代价是首次要下载约 2 GB，运行时一直占 2 GB 内存。
-- 适合做成可选的"本地高质量声音"，不适合当默认。
+**Conclusion**: usable on M1 Pro.
+- The wait per sentence is comparable to Edge (approximately 2.5 seconds), but no networking is required, more voices are available, and emotion is supported.
+- The costs are an initial download of approximately 2 GB and a continuous 2 GB memory footprint while running.
+- It is suitable as an optional "local high-quality voice", but not as the default.
 
-**还要做的**：
-- 听感对比，并定下用哪个声音。
-- 5 步的音质够不够。
-- 长时间开着的发热和耗电。
-- `tiny-4bit` 值不值得试。
-- 内存小的 Mac（8 GB）上能不能用。
+**Still to do**:
+- Listening comparisons and selection of a voice.
+- Determine whether the audio quality at 5 steps is sufficient.
+- Heat and power consumption during extended operation.
+- Whether `tiny-4bit` is worth testing.
+- Whether it works on a Mac with less memory (8 GB).
 
-## 来源
+## Sources
 
-- 官方代码：https://github.com/inclusionAI/Ming-3.0-tts
-- 官方模型：https://huggingface.co/inclusionAI/Ming-3.0-tts-0.5B ，ModelScope：https://modelscope.cn/models/inclusionAI/Ming-3.0-tts-0.5b
-- MLX 版：https://huggingface.co/mlx-community/Ming-3.0-tts-0.5B-8bit ，mlx-audio：https://github.com/Blaizzy/mlx-audio
-- GGUF 版：https://huggingface.co/audio-cpp/Ming-3.0-TTS-0.5B-GGUF
-- ONNX 版：https://huggingface.co/onnx-community/Ming-3.0-tts-0.5B-ONNX
+- Official code: https://github.com/inclusionAI/Ming-3.0-tts
+- Official model: https://huggingface.co/inclusionAI/Ming-3.0-tts-0.5B; ModelScope: https://modelscope.cn/models/inclusionAI/Ming-3.0-tts-0.5b
+- MLX version: https://huggingface.co/mlx-community/Ming-3.0-tts-0.5B-8bit; mlx-audio: https://github.com/Blaizzy/mlx-audio
+- GGUF version: https://huggingface.co/audio-cpp/Ming-3.0-TTS-0.5B-GGUF
+- ONNX version: https://huggingface.co/onnx-community/Ming-3.0-tts-0.5B-ONNX

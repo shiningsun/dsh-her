@@ -17,6 +17,10 @@ export interface HerConfig {
   model: string
   /** Reasoning effort for her model route; empty = the route's default. Lower answers sooner. */
   reasoningEffort: string
+  /** Additional global DSH tools exposed to her session, by exact tool name. Empty = companion tools only. */
+  tools: {
+    allow: string[]
+  }
   /** Preferred port of the body protocol server (the next free one is used if taken). */
   port: number
   body: {
@@ -41,12 +45,15 @@ export const Config: Schema<HerConfig> = Schema.object({
   home: Schema.string().default('~/.dsh-her').description('dsh-her home (characters, packs, voice models)'),
   character: Schema.object({
     id: Schema.string().default('sample').description('Character id (her session and memory are keyed by it)'),
-    name: Schema.string().default('小禾').description('Her name'),
+    name: Schema.string().default('Xiaohe').description('Her name'),
     persona: Schema.string().role('textarea').default(SAMPLE_PERSONA).description('Who she is and how she talks'),
   }).default({}),
   provider: Schema.string().default('').description('Model provider for her session (empty = DSH default)'),
   model: Schema.string().default('').description('Model for her session (empty = DSH default)'),
   reasoningEffort: Schema.string().default('').description('Reasoning effort for her model (empty = route default; lower answers sooner)'),
+  tools: Schema.object({
+    allow: Schema.array(String).default([]).description('Additional DSH tools she may use, by exact tool name (empty = companion tools only). Example: ["web_fetch", "web_search"]. Restart DSH after changing this.'),
+  }).default({}),
   port: Schema.natural().max(65535).default(38100).description('Preferred port for the body (next free one if taken)'),
   body: Schema.object({
     launch: Schema.union(['auto', 'off']).default('auto').description('Start the body app with DSH'),
@@ -57,7 +64,7 @@ export const Config: Schema<HerConfig> = Schema.object({
   }).default({}),
   voice: Schema.object({
     enabled: Schema.boolean().default(true).description('Her voice; off = she only writes'),
-    voice: Schema.string().default(DEFAULT_VOICE).description('Her first voice: a Microsoft Edge voice (free, via edge-tts) or an Alibaba Cloud CosyVoice voice (key in DASHSCOPE_API_KEY or the macOS keychain); the "她" page can change it'),
+    voice: Schema.string().default(DEFAULT_VOICE).description('Her first voice: a Microsoft Edge voice (free, via edge-tts) or an Alibaba Cloud CosyVoice voice (key in DASHSCOPE_API_KEY or the macOS keychain); the "Her" page can change it'),
     speed: Schema.number().min(0.5).max(2).default(1).description('Speaking speed'),
     threads: Schema.natural().min(1).max(16).default(4).description('CPU threads for local speech recognition'),
     mic: Schema.union(['push-to-talk', 'always']).default('push-to-talk').description('Microphone: one utterance per shortcut press, or always listening'),

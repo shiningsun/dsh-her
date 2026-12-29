@@ -10,6 +10,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { makeFrames, pictureBytes, type Picture, type Rgba } from '../core/pixel-picture.ts'
 import { PIXEL_SIZES, SIZE_ABOUT, sizeText } from '../core/pixel.ts'
+import { useT } from './i18n.tsx'
 
 const HEIGHTS = [32, 48, 64, 96, 128]
 const FRAME_COUNTS = [6, 8, 12, 16, 24]
@@ -19,12 +20,14 @@ export const VIDEO_ACCEPT = 'video/mp4,video/webm,video/quicktime,.mp4,.m4v,.mov
 export type SourceKind = 'picture' | 'pictures' | 'gif' | 'video'
 const isVideo = (f: File) => f.type.startsWith('video/') || /\.(mp4|m4v|mov|webm)$/i.test(f.name)
 
+type Translate = (zh: string, en: string) => string
+
 /** What is turned from what was chosen or dropped: one video when there is one (the pictures beside it left out, and said), else the pictures. */
-export function sortSources(list: File[]): { files: File[]; left?: string } {
+export function sortSources(list: File[], t: Translate = zh => zh): { files: File[]; left?: string } {
   const video = list.find(isVideo)
   if (video !== undefined) {
     const others = list.length - 1
-    return { files: [video], ...(others > 0 ? { left: `一起选了 ${list.length} 个文件，用的是视频「${video.name}」，其余 ${others} 个没用` } : {}) }
+    return { files: [video], ...(others > 0 ? { left: t(`一起选了 ${list.length} 个文件，用的是视频「${video.name}」，其余 ${others} 个没用`, `You selected ${list.length} files. Using the video “${video.name}”; the other ${others} files were not used`) } : {}) }
   }
   return { files: list.filter(f => f.type.startsWith('image/')) }
 }
@@ -165,6 +168,27 @@ async function readSource(files: File[], count: number, from = 0, span = VIDEO_S
 
 const round1 = (n: number) => Math.round(n * 10) / 10
 
+const SIZE_ABOUT_EN = [
+  'Any file size works: playback, saving, sending to the desktop app, and GIF export all handle large files, including 1 MB.',
+  'For an opening animation, 200 KB or less is recommended: it must be loaded and started every time she appears, so smaller files open faster.',
+  'For AI editing, smaller is better: a file just over 100 KB takes tens of thousands of tokens merely to read, which is costly and slow. The AI must then write the entire file back, exceeding its output limit. Even files under 200 KB can therefore be difficult for AI to edit when converted from video.',
+  'The actions under “Animate” do not use AI and work at any file size.',
+]
+
+function readProblem(error: unknown, t: Translate): string {
+  const message = error instanceof Error ? error.message : ''
+  if (message === '这个浏览器读不了动图里的每一帧：换成 Chrome 或 Edge，或者传一段视频、几张图') {
+    return t(message, 'This browser cannot read individual animated-image frames. Use Chrome or Edge, or choose a video or several images.')
+  }
+  if (message === '这段视频打不开：换一段 MP4 或 WebM 试试') {
+    return t(message, 'This video cannot be opened. Try an MP4 or WebM video.')
+  }
+  if (message === '选图片（PNG、JPG、WebP、GIF）或者一段视频') {
+    return t(message, 'Choose images (PNG, JPG, WebP, GIF) or a video.')
+  }
+  return t('打不开：换一张 PNG、JPG、WebP，或者一段 MP4 试试', 'Could not open the file. Try a PNG, JPG, or WebP image, or an MP4 video.')
+}
+
 function draw(canvas: HTMLCanvasElement, picture: Picture, frame: number): void {
   const k = Math.max(2, Math.floor(Math.min(420 / picture.w, 320 / picture.h)))
   if (canvas.width !== picture.w * k) canvas.width = picture.w * k
@@ -183,6 +207,7 @@ function draw(canvas: HTMLCanvasElement, picture: Picture, frame: number): void 
 }
 
 export function PicturePixel({ files, left, onUse, onCancel }: { files: File[]; left?: string; onUse: (picture: Picture, kind: SourceKind) => Promise<void>; onCancel: () => void }) {
+  const t = useT()
   const [source, setSource] = useState<Source>()
   const [problem, setProblem] = useState<string>()
   const [height, setHeight] = useState(64)
@@ -205,14 +230,14 @@ export function PicturePixel({ files, left, onUse, onCancel }: { files: File[]; 
     const timer = setTimeout(() => {
       readSource(files, count, from, span).then(
         s => { if (!gone) setSource(s) },
-        (e: unknown) => { if (!gone) setProblem(e instanceof Error && /[一-龥]/.test(e.message) ? e.message : '打不开：换一张 PNG、JPG、WebP，或者一段 MP4 试试') },
+        (e: unknown) => { if (!gone) setProblem(readProblem(e, t)) },
       )
     }, source === undefined ? 0 : 350)
     return () => {
       gone = true
       clearTimeout(timer)
     }
-  }, [files, count, from, span])
+  }, [files, count, from, span, t])
   useEffect(() => setSource(undefined), [files])
 
   // A fresh copy each time: taking the background away changes the pixels.
@@ -238,22 +263,39 @@ export function PicturePixel({ files, left, onUse, onCancel }: { files: File[]; 
 
   const bytes = picture === undefined ? 0 : pictureBytes(picture)
   const heavy = bytes > PIXEL_SIZES.aiHeavy
-  const what = source?.kind === 'video' ? '视频' : source?.kind === 'gif' ? '动图' : source?.kind === 'pictures' ? `${files.length} 张图` : '图片'
-
-  const summary = picture === undefined ? '' : `${what}转成 ${picture.w} × ${picture.h} 格${picture.frames.length > 1 ? `，${picture.frames.length} 帧` : ''}${picture.palette === undefined ? '' : `，${Object.keys(picture.palette).length} 色`}${picture.background === 'clear' ? '，透明底' : picture.background === 'cut' ? '，去掉了背景' : cut ? '，背景不是纯色，没去掉' : ''}`
+  const what: [string, string] = source?.kind === 'video'
+    ? ['视频', 'Video']
+    : source?.kind === 'gif'
+      ? ['动图', 'Animated image']
+      : source?.kind === 'pictures' ? [`${files.length} 张图`, `${files.length} images`] : ['图片', 'Image']
+  const frames: [string, string] = picture !== undefined && picture.frames.length > 1
+    ? [`，${picture.frames.length} 帧`, `, ${picture.frames.length} frames`]
+    : ['', '']
+  const palette: [string, string] = picture?.palette === undefined
+    ? ['', '']
+    : [`，${Object.keys(picture.palette).length} 色`, `, ${Object.keys(picture.palette).length} colors`]
+  const background: [string, string] = picture?.background === 'clear'
+    ? ['，透明底', ', transparent background']
+    : picture?.background === 'cut'
+      ? ['，去掉了背景', ', background removed']
+      : cut ? ['，背景不是纯色，没去掉', ', background not removed because it is not a solid color'] : ['', '']
+  const summary = picture === undefined ? '' : t(
+    `${what[0]}转成 ${picture.w} × ${picture.h} 格${frames[0]}${palette[0]}${background[0]}`,
+    `${what[1]} converted to ${picture.w} × ${picture.h} cells${frames[1]}${palette[1]}${background[1]}`,
+  )
 
   return (
     <div className="her-ws-picture">
       <div className="her-ws-picture-head">
-        <b>{video ? '🎬' : '🖼'} {files.length === 1 ? files[0]!.name : `${files.length} 张图`}</b>
-        <button className="her-btn small" onClick={onCancel}>不用了</button>
+        <b>{video ? '🎬' : '🖼'} {files.length === 1 ? files[0]!.name : t(`${files.length} 张图`, `${files.length} images`)}</b>
+        <button className="her-btn small" onClick={onCancel}>{t('不用了', 'Cancel')}</button>
       </div>
       {left !== undefined && <span className="her-muted">{left}</span>}
       {problem !== undefined && <p className="her-danger">{problem}</p>}
       <div className="her-ws-picture-body">
         <div className="her-ws-picture-show">
           {picture === undefined
-            ? <span className="her-faint">{problem === undefined ? `正在读${moving ? '每一帧' : '图'}……` : ''}</span>
+            ? <span className="her-faint">{problem === undefined ? t(`正在读${moving ? '每一帧' : '图'}……`, moving ? 'Reading every frame…' : 'Reading image…') : ''}</span>
             : <canvas ref={canvas} className="her-ws-picture-view" />}
           {picture !== undefined && <span className="her-faint">{summary}</span>}
         </div>
@@ -261,55 +303,57 @@ export function PicturePixel({ files, left, onUse, onCancel }: { files: File[]; 
           <div className="her-ws-picture-set">
             {source?.kind === 'video' && source.duration !== undefined && source.duration > 2.2 && (
               <div className="her-ws-row">
-                <b>哪一段</b>
+                <b>{t('哪一段', 'Clip')}</b>
                 <div>
-                  <span className="her-seg" role="group" aria-label="取几秒">
-                    {SPANS.filter(n => n <= Math.ceil(source.duration!)).map(n => <button key={n} className={span === n ? 'on' : ''} onClick={() => setSpan(n)}>{n} 秒</button>)}
+                  <span className="her-seg" role="group" aria-label={t('取几秒', 'Clip duration in seconds')}>
+                    {SPANS.filter(n => n <= Math.ceil(source.duration!)).map(n => <button key={n} className={span === n ? 'on' : ''} onClick={() => setSpan(n)}>{t(`${n} 秒`, `${n} seconds`)}</button>)}
                   </span>
                   {source.duration > Math.min(span, VIDEO_SPAN) + 0.2 && (
                     <span className="her-range">
-                      <input type="range" aria-label="从第几秒开始" min={0} max={Math.max(0, source.duration - Math.min(span, VIDEO_SPAN))} step={0.1} value={from} onChange={e => setFrom(Number(e.target.value))} />
-                      <i>从第 {round1(from)} 秒</i>
+                      <input type="range" aria-label={t('从第几秒开始', 'Start time in seconds')} min={0} max={Math.max(0, source.duration - Math.min(span, VIDEO_SPAN))} step={0.1} value={from} onChange={e => setFrom(Number(e.target.value))} />
+                      <i>{t(`从第 ${round1(from)} 秒`, `From ${round1(from)} seconds`)}</i>
                     </span>
                   )}
                 </div>
               </div>
             )}
             <div className="her-ws-row">
-              <b title="越高越细腻；96、128 适合人物">格子高</b>
-              <span className="her-seg" role="group" aria-label="多少格高">
+              <b title={t('越高越细腻；96、128 适合人物', 'Taller grids are more detailed; 96 and 128 work well for people')}>{t('格子高', 'Grid height')}</b>
+              <span className="her-seg" role="group" aria-label={t('多少格高', 'Grid height in cells')}>
                 {HEIGHTS.map(h => <button key={h} className={height === h ? 'on' : ''} onClick={() => setHeight(h)}>{h}</button>)}
               </span>
             </div>
             {(source?.kind === 'video' || source?.kind === 'gif') && (
               <div className="her-ws-row">
-                <b title="帧越多越顺，文件也越大">几帧</b>
-                <span className="her-seg" role="group" aria-label="几帧">
+                <b title={t('帧越多越顺，文件也越大', 'More frames look smoother but make the file larger')}>{t('几帧', 'Frames')}</b>
+                <span className="her-seg" role="group" aria-label={t('几帧', 'Frame count')}>
                   {FRAME_COUNTS.map(n => <button key={n} className={count === n ? 'on' : ''} onClick={() => setCount(n)}>{n}</button>)}
                 </span>
               </div>
             )}
             <div className="her-ws-row">
-              <b>颜色</b>
-              <span className="her-seg" role="group" aria-label="颜色">
-                <button className={color ? 'on' : ''} title="只能画成方块" onClick={() => setColor(true)}>彩色</button>
-                <button className={!color ? 'on' : ''} title="能换画法、调颜色" onClick={() => setColor(false)}>单色</button>
+              <b>{t('颜色', 'Color')}</b>
+              <span className="her-seg" role="group" aria-label={t('颜色', 'Color')}>
+                <button className={color ? 'on' : ''} title={t('只能画成方块', 'Can only be drawn as blocks')} onClick={() => setColor(true)}>{t('彩色', 'Color')}</button>
+                <button className={!color ? 'on' : ''} title={t('能换画法、调颜色', 'Style and color can be changed')} onClick={() => setColor(false)}>{t('单色', 'Mono')}</button>
               </span>
             </div>
             <div className="her-ws-checks">
-              {moving && <label><input type="checkbox" checked={bounce} onChange={e => setBounce(e.target.checked)} /> 来回播<i>正放再倒放，首尾接得上</i></label>}
-              {color && <label><input type="checkbox" checked={edge} onChange={e => setEdge(e.target.checked)} /> 深色描边<i>轮廓更清楚</i></label>}
-              {picture.background !== 'clear' && <label><input type="checkbox" checked={cut} onChange={e => setCut(e.target.checked)} /> 去掉纯色背景</label>}
+              {moving && <label><input type="checkbox" checked={bounce} onChange={e => setBounce(e.target.checked)} /> {t('来回播', 'Bounce')}<i>{t('正放再倒放，首尾接得上', 'Play forward, then backward, for a seamless loop')}</i></label>}
+              {color && <label><input type="checkbox" checked={edge} onChange={e => setEdge(e.target.checked)} /> {t('深色描边', 'Dark outline')}<i>{t('轮廓更清楚', 'Makes the outline clearer')}</i></label>}
+              {picture.background !== 'clear' && <label><input type="checkbox" checked={cut} onChange={e => setCut(e.target.checked)} /> {t('去掉纯色背景', 'Remove solid-color background')}</label>}
             </div>
             <details className="her-ws-size" open={heavy}>
-              <summary>文件约 {sizeText(bytes)}{bytes > PIXEL_SIZES.intro ? '：当开机动画有点大，AI 也很难改' : heavy ? '：AI 改起来会很吃力' : '：多大都行'}</summary>
-              {SIZE_ABOUT.map(line => <p key={line}>{line}</p>)}
+              <summary>{t('文件约 ', 'About ')}{sizeText(bytes)}{bytes > PIXEL_SIZES.intro
+                ? t('：当开机动画有点大，AI 也很难改', ': somewhat large for an opening animation and difficult for AI to edit')
+                : heavy ? t('：AI 改起来会很吃力', ': difficult for AI to edit') : t('：多大都行', ': any size is fine')}</summary>
+              {SIZE_ABOUT.map((line, i) => <p key={line}>{t(line, SIZE_ABOUT_EN[i]!)}</p>)}
             </details>
-            <button className="her-btn primary" disabled={busy} onClick={() => { setBusy(true); void onUse(picture, source!.kind).finally(() => setBusy(false)) }}>{busy ? '…' : '放进草稿'}</button>
+            <button className="her-btn primary" disabled={busy} onClick={() => { setBusy(true); void onUse(picture, source!.kind).finally(() => setBusy(false)) }}>{busy ? '…' : t('放进草稿', 'Add to draft')}</button>
           </div>
         )}
       </div>
-      <p className="her-faint" style={{ margin: 0 }}>只在这个页面里转，不上传、不保存。用别人的图自己玩没关系，分享出去要用自己有权分享的。</p>
+      <p className="her-faint" style={{ margin: 0 }}>{t('只在这个页面里转，不上传、不保存。用别人的图自己玩没关系，分享出去要用自己有权分享的。', 'Conversion happens only on this page; nothing is uploaded or saved. You can experiment privately with others’ images, but only share images you have the right to share.')}</p>
     </div>
   )
 }
