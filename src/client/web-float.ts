@@ -32,6 +32,7 @@ import type { SettingsPage, TalkView } from '../protocol/index.ts'
 const STATUS_EVERY_MS = 5000
 const POS_KEY = 'dsh-her.web.pos'
 const HIDDEN_KEY = 'dsh-her.web.hidden'
+const PILL_SHIFT_KEY = 'dsh-her.web.pillShift'
 const DEFAULT_POS = { right: 24, bottom: 24 }
 
 type Pos = { right: number; bottom: number }
@@ -108,6 +109,9 @@ export function mountWebFloat(): () => void {
   let takenOver = false
   let hidden = stored<boolean>(HIDDEN_KEY, false)
   let pos = stored<Pos>(POS_KEY, DEFAULT_POS)
+  let pillShift = stored<number>(PILL_SHIFT_KEY, 0)
+  let pillDrag: { x: number, shift: number, moved: boolean } | null = null
+  let swallowClick = false
   let size = { width: 300, height: 490 }
   let shown = false
   let cid: string | undefined
@@ -477,6 +481,49 @@ export function mountWebFloat(): () => void {
     place()
   }
 
+  /** How far left of her perch she may go: across the chat box's top edge, no further. */
+  const pillMaxShift = () => {
+    const box = chatBox()?.getBoundingClientRect()
+    if (box === undefined) return 0
+    const size = avatar === undefined ? 34 : AVATAR_SIZE
+    return Math.max(0, box.width - size - AVATAR_INSET - 8)
+  }
+
+  /** Dragging her small picture along the chat box: a press starts it, a small move turns it into a drag. */
+  const onPillDown = (event: PointerEvent) => {
+    if (event.button !== 0 || chatBox() === undefined) return
+    pillDrag = { x: event.clientX, shift: pillShift, moved: false }
+    try {
+      pill?.setPointerCapture(event.pointerId)
+    } catch {}
+  }
+  const onPillMove = (event: PointerEvent) => {
+    if (pillDrag === null) return
+    const dx = pillDrag.x - event.clientX
+    if (!pillDrag.moved && Math.abs(dx) < 6) return
+    pillDrag.moved = true
+    if (pill !== undefined) pill.style.cursor = 'grabbing'
+    pillShift = Math.max(0, Math.min(pillDrag.shift + dx, pillMaxShift()))
+    placePill()
+  }
+  const onPillUp = (event: PointerEvent) => {
+    if (pillDrag === null) return
+    const moved = pillDrag.moved
+    pillDrag = null
+    if (pill !== undefined) pill.style.cursor = 'pointer'
+    try {
+      pill?.releasePointerCapture(event.pointerId)
+    } catch {}
+    if (moved) {
+      store(PILL_SHIFT_KEY, pillShift)
+      // The click that follows a drag is the drag's end, not a tap on her.
+      swallowClick = true
+      setTimeout(() => {
+        swallowClick = false
+      }, 50)
+    }
+  }
+
   const showPill = (on: boolean) => {
     if (!on) {
       pill?.remove()
@@ -487,10 +534,18 @@ export function mountWebFloat(): () => void {
       pill = document.createElement('button')
       // The way to her: the talk bar (as a background she takes no clicks herself). When she is away, this brings her back too.
       pill.onclick = () => {
+        if (swallowClick) {
+          swallowClick = false
+          return
+        }
         if (frame === undefined && hidden) hostApi.setHidden(false)
         if (bar === undefined) openTyping()
         else closeBar()
       }
+      pill.addEventListener('pointerdown', onPillDown)
+      pill.addEventListener('pointermove', onPillMove)
+      pill.addEventListener('pointerup', onPillUp)
+      pill.addEventListener('pointercancel', onPillUp)
       document.body.appendChild(pill)
     }
     drawPill()
@@ -509,6 +564,8 @@ export function mountWebFloat(): () => void {
     pill.style.cssText = avatar === undefined
       ? 'position:fixed;z-index:1000;width:34px;height:34px;border-radius:50%;border:none;cursor:pointer;color:#fff;font:600 14px system-ui,sans-serif;background:#8b5cf6;box-shadow:0 4px 14px rgba(0,0,0,.25)'
       : `position:fixed;z-index:1000;width:${AVATAR_SIZE}px;height:${AVATAR_SIZE}px;padding:0;border:none;cursor:pointer;background:none`
+    // Horizontal moves reach the drag; vertical ones still scroll the page.
+    pill.style.cssText += ';touch-action:pan-y'
     if (avatar === undefined) {
       pill.textContent = '她'
       return
@@ -574,7 +631,13 @@ export function mountWebFloat(): () => void {
     const box = chatBox()?.getBoundingClientRect()
     const size = avatar === undefined ? 34 : AVATAR_SIZE
     const hang = avatar === undefined ? (box === undefined ? -96 : -6) : avatar.overhang * AVATAR_SIZE
-    pill.style.right = `${box === undefined ? 18 : Math.max(0, innerWidth - box.right + AVATAR_INSET)}px`
+    let right = box === undefined ? 18 : Math.max(0, innerWidth - box.right + AVATAR_INSET)
+    if (box !== undefined) {
+      // Where a drag left her, kept inside the chat box as it moves or resizes.
+      pillShift = Math.max(0, Math.min(pillShift, Math.max(0, box.width - size - AVATAR_INSET - 8)))
+      right += pillShift
+    }
+    pill.style.right = `${right}px`
     pill.style.top = `${(box?.top ?? innerHeight) - size + hang}px`
     // Without a chat box it would stand in her way when she floats in the same corner.
     pill.style.display = box === undefined && frame !== undefined && !background() ? 'none' : ''
