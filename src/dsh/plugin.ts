@@ -2081,6 +2081,9 @@ function run(ctx: Context, config: HerConfig, people: Characters, switchTo: (cid
         webBody.setChatBackground(change.web)
         if (change.web) refreshBodyPack()
       }
+      // The floating pet's own switch: off hides her from the page, on brings her back.
+      // Independent of the wallpaper layer (web) and of her small picture (avatar).
+      if (change.pet !== undefined) webBody.mode = change.pet ? 'auto' : 'off'
       if (change.webAlways !== undefined && webBody.mode !== 'off') webBody.mode = change.webAlways ? 'on' : 'auto'
       log({ event: 'places', ...change })
     },
