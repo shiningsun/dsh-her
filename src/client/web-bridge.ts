@@ -31,6 +31,9 @@ export interface FloatHost {
   hidden(): boolean
   setHidden(hidden: boolean): void
   refresh(): void
+  /** Her small picture on the chat box: its size in px, and how to change it. */
+  avatarSize(): number
+  setAvatarSize(px: number): void
   /** 纯聊模式: the whole screen hers, for talking (chat-mode.ts). */
   openChat(): void
 }

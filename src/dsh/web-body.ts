@@ -154,7 +154,7 @@ function versionOf(path: string): string {
 
 /** The floating window's size for a pack: a scene shows whole, a figure gets room for her bubble. */
 /** How big she may be made (her page's slider): half to 1.6 times. */
-export const cleanScale = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? Math.min(1.6, Math.max(0.5, Math.round(value * 100) / 100)) : 1)
+export const cleanScale = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? Math.min(3, Math.max(0.5, Math.round(value * 100) / 100)) : 1)
 
 export function frameFor(pack: PackInfo, scale = 1): { her: { width: number; height: number }; frame: { width: number; height: number } } {
   const aspect = pack.aspect ?? 0.75
