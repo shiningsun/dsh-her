@@ -146,7 +146,7 @@ export interface StateView {
     /** The look on screen, with its scenes (when a look rather than a single pack is chosen). */
     look?: LookView
     /** The web body: she in DSH's own page (no desktop needed). */
-    web: { mode: WebMode; connected: boolean; show: boolean; place: WebPlace; scope: WebScope; canBackground: boolean; veil: WebVeil; avatar?: AvatarView }
+    web: { mode: WebMode; connected: boolean; show: boolean; place: WebPlace; scope: WebScope; canBackground: boolean; veil: WebVeil; bg?: boolean; avatar?: AvatarView }
     /** The body's screens (logical size, scale), for advice on sizes. */
     screens?: Array<{ w: number; h: number; scale: number }>
   }
@@ -270,7 +270,7 @@ export interface ApiRuntime {
   bodyOpenFolder(): void
   /** The web body: whether to show, her config, a message from the page, the setting. */
   /** `remote`: the page is open on another device than the one running dsh. */
-  webStatus(screen: { w: number; h: number; scale: number } | undefined, remote: boolean): { cid: string; show: boolean; pill: boolean; veil: WebVeil; mode: WebMode; place: WebPlace; scope: WebScope; canBackground: boolean; focus: boolean; open?: string; page?: SettingsPage; chat?: boolean; avatar?: AvatarView; skin?: { id: string; rev: number }; intro?: WebIntro; pixelBg?: PixelBackground }
+  webStatus(screen: { w: number; h: number; scale: number } | undefined, remote: boolean): { cid: string; show: boolean; pill: boolean; veil: WebVeil; mode: WebMode; place: WebPlace; scope: WebScope; canBackground: boolean; bg: { on: boolean; media?: ShowMedia }; focus: boolean; open?: string; page?: SettingsPage; chat?: boolean; avatar?: AvatarView; skin?: { id: string; rev: number }; intro?: WebIntro; pixelBg?: PixelBackground }
   /** A new folder for files coming from the browser, and importing it as a pack (with no desktop body). */
   webNewBatch(): string
   importBatch(batch: string, name?: string): Promise<void>

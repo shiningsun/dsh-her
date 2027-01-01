@@ -31,7 +31,8 @@ type PlaceKey = 'wallpaper' | 'overlay' | 'web' | 'avatar' | 'tray'
 
 export function chatBackgroundOn(state: StateView): boolean {
   const web = state.body.web
-  return web.place === 'background' && web.scope === 'chat' && state.places.web && (remotePage || state.places.webAlways || !state.body.running)
+  // The wallpaper is its own layer now: on from its flag, or the old coupled wallpaper mode.
+  return web.bg === true || (web.place === 'background' && web.scope === 'chat' && state.places.web && (remotePage || state.places.webAlways || !state.body.running))
 }
 
 /**

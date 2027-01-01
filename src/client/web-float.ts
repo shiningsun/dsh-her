@@ -632,8 +632,13 @@ export function mountWebFloat(): () => void {
 
   /** Not seen, no need to decode. */
   const onVisibility = () => {
-    if (document.hidden) avatarVideo?.pause()
-    else void avatarVideo?.play().catch(() => {})
+    if (document.hidden) {
+      avatarVideo?.pause()
+      bgVideo?.pause()
+    } else {
+      void avatarVideo?.play().catch(() => {})
+      void bgVideo?.play().catch(() => {})
+    }
     void sync()
     reportPresence()
   }
@@ -656,8 +661,44 @@ export function mountWebFloat(): () => void {
     pill.style.display = box === undefined && frame !== undefined && !background() ? 'none' : ''
   }
 
+  /** The wallpaper as a layer of its own: a plain video behind the page, while she floats above it. */
+  let bgVideo: HTMLVideoElement | undefined
+  let bgStyle: HTMLStyleElement | undefined
+  let bgOn = false
+  let bgUrl: string | undefined
+  const showBg = () => {
+    const on = bgOn && bgUrl !== undefined && !hidden && !takenOver
+    if (!on) {
+      bgVideo?.remove()
+      bgVideo = undefined
+      bgStyle?.remove()
+      bgStyle = undefined
+      return
+    }
+    if (bgVideo === undefined) {
+      bgVideo = document.createElement('video')
+      bgVideo.muted = true
+      bgVideo.loop = true
+      bgVideo.autoplay = true
+      bgVideo.playsInline = true
+      bgVideo.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;pointer-events:none'
+      document.body.prepend(bgVideo)
+    }
+    const url = new URL(bgUrl!, document.baseURI).href
+    if (bgVideo.dataset.url !== url) {
+      bgVideo.dataset.url = url
+      bgVideo.src = url
+      void bgVideo.play().catch(() => {})
+    }
+    // The page lets her show through behind itself, veiled like the old coupled wallpaper.
+    const css = backgroundStyle(scope, veil)
+    if (bgStyle === undefined) bgStyle = document.head.appendChild(document.createElement('style'))
+    if (bgStyle.textContent !== css) bgStyle.textContent = css
+  }
+
   const apply = () => {
     const visible = shown && !hidden && !takenOver
+    showBg()
     if (visible) showFrame()
     else {
       frame?.remove()
@@ -676,7 +717,7 @@ export function mountWebFloat(): () => void {
     if (document.hidden) return
     try {
       const res = await fetch('/api/dsh-her/web/status', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ screen: { w: screen.width, h: screen.height, scale: devicePixelRatio }, remote: isRemotePage(location.protocol, location.hostname) }) })
-      const value = await res.json() as { ok: boolean; cid?: string; canBackground?: boolean; chat?: boolean; show?: boolean; pill?: boolean; veil?: Veil; place?: Place; scope?: Scope; avatar?: AvatarView; focus?: boolean; open?: string; page?: SettingsPage; skin?: { id: string; rev: number }; intro?: WebIntro; pixelBg?: PixelBackground }
+      const value = await res.json() as { ok: boolean; cid?: string; canBackground?: boolean; chat?: boolean; show?: boolean; pill?: boolean; veil?: Veil; place?: Place; scope?: Scope; avatar?: AvatarView; focus?: boolean; open?: string; page?: SettingsPage; skin?: { id: string; rev: number }; intro?: WebIntro; pixelBg?: PixelBackground; bg?: { on: boolean; media?: { url: string } } }
       if (value.ok) {
         void wearSaved(value.skin)
         wearPixelBackground(value.pixelBg)
@@ -699,6 +740,8 @@ export function mountWebFloat(): () => void {
         avatar = value.avatar
         wanted = value.place === 'background' ? 'background' : 'pet'
         scope = value.scope === 'chat' ? 'chat' : 'page'
+        bgOn = value.bg?.on === true
+        bgUrl = value.bg?.media?.url
       }
     } catch {
       // The brain is restarting: keep what is on screen.
@@ -757,6 +800,8 @@ export function mountWebFloat(): () => void {
     window.removeEventListener('resize', place)
     document.removeEventListener('visibilitychange', onVisibility)
     avatarVideo?.pause()
+    bgVideo?.remove()
+    bgStyle?.remove()
     frame?.remove()
     pill?.remove()
     closeMenu()
