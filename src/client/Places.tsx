@@ -70,6 +70,19 @@ export function PlacesRow({ state, apply }: { state: StateView; apply: Apply }) 
       set({ petScale: value })
     }, 450)
   }
+  // Her small picture on the chat box: kept in this page's localStorage, like her drag position.
+  const AVATAR_SIZE_KEY = 'dsh-her.web.avatarSize'
+  const readAvatarSize = () => {
+    try {
+      const value = Number(localStorage.getItem(AVATAR_SIZE_KEY))
+      return Number.isFinite(value) && value >= 30 && value <= 300 ? Math.round(value) : 80
+    } catch { return 80 }
+  }
+  const [avatarSize, setAvatarSizeState] = useState(readAvatarSize)
+  const resizeAvatar = (px: number) => {
+    setAvatarSizeState(px)
+    window.__herFloat?.setAvatarSize(px)
+  }
   return (
     <section className="her-card her-places">
       <div className="her-places-row" role="group" aria-label={t('她出现在哪儿', 'Where she appears')}>
@@ -94,8 +107,15 @@ export function PlacesRow({ state, apply }: { state: StateView; apply: Apply }) 
       <div className="her-setrow her-places-size">
         <div><b>{t('桌宠大小', 'Pet size')}</b><span>{t('只调整浮动的桌宠，壁纸和对话背景始终铺满。', 'Only resizes the floating pet; the wallpaper and chat background always fill their space.')}</span></div>
         <span className="her-range">
-          <input type="range" min={50} max={160} step={10} value={Math.round(scale * 100)} aria-label={t('桌宠大小', 'Pet size')} disabled={state.off} onChange={e => resize(Number(e.target.value) / 100)} />
+          <input type="range" min={50} max={300} step={10} value={Math.round(scale * 100)} aria-label={t('桌宠大小', 'Pet size')} disabled={state.off} onChange={e => resize(Number(e.target.value) / 100)} />
           <i>{Math.round(scale * 100)}%</i>
+        </span>
+      </div>
+      <div className="her-setrow">
+        <div><b>{t('小头像大小', 'Chat avatar size')}</b><span>{t('只调整对话框上方的小头像。', 'Only resizes the small picture perched on the chat box.')}</span></div>
+        <span className="her-range">
+          <input type="range" min={40} max={200} step={10} value={avatarSize} aria-label={t('小头像大小', 'Chat avatar size')} disabled={state.off} onChange={e => resizeAvatar(Number(e.target.value))} />
+          <i>{avatarSize}px</i>
         </span>
       </div>
       {state.off && <p className="her-faint">{t('她关着：右上角打开后，这几个开关才起作用。', 'She is off: turn her on in the upper-right corner before these switches take effect.')}</p>}

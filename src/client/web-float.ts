@@ -33,6 +33,7 @@ const STATUS_EVERY_MS = 5000
 const POS_KEY = 'dsh-her.web.pos'
 const HIDDEN_KEY = 'dsh-her.web.hidden'
 const PILL_SHIFT_KEY = 'dsh-her.web.pillShift'
+const AVATAR_SIZE_KEY = 'dsh-her.web.avatarSize'
 const DEFAULT_POS = { right: 24, bottom: 24 }
 
 type Pos = { right: number; bottom: number }
@@ -110,6 +111,7 @@ export function mountWebFloat(): () => void {
   let hidden = stored<boolean>(HIDDEN_KEY, false)
   let pos = stored<Pos>(POS_KEY, DEFAULT_POS)
   let pillShift = stored<number>(PILL_SHIFT_KEY, 0)
+  let avatarSize = stored<number>(AVATAR_SIZE_KEY, AVATAR_SIZE)
   let pillDrag: { x: number, shift: number, moved: boolean } | null = null
   let swallowClick = false
   let size = { width: 300, height: 490 }
@@ -334,6 +336,17 @@ export function mountWebFloat(): () => void {
     refresh: () => void sync(),
     openBar: () => openTyping(),
     openChat: () => openChat(),
+    avatarSize: () => avatarSize,
+    setAvatarSize: (px: number) => {
+      avatarSize = Math.max(30, Math.min(300, Math.round(px)))
+      store(AVATAR_SIZE_KEY, avatarSize)
+      if (pill !== undefined) {
+        // A new size means a new drawing: drop the cache marker so drawPill re-renders.
+        delete pill.dataset.url
+        drawPill()
+        placePill()
+      }
+    },
   }
 
   /** The veil, changed here: seen at once, saved a moment later (for every browser). */
@@ -485,7 +498,7 @@ export function mountWebFloat(): () => void {
   const pillMaxShift = () => {
     const box = chatBox()?.getBoundingClientRect()
     if (box === undefined) return 0
-    const size = avatar === undefined ? 34 : AVATAR_SIZE
+    const size = avatar === undefined ? 34 : avatarSize
     return Math.max(0, box.width - size - AVATAR_INSET - 8)
   }
 
@@ -563,7 +576,7 @@ export function mountWebFloat(): () => void {
     pill.title = '她'
     pill.style.cssText = avatar === undefined
       ? 'position:fixed;z-index:1000;width:34px;height:34px;border-radius:50%;border:none;cursor:pointer;color:#fff;font:600 14px system-ui,sans-serif;background:#8b5cf6;box-shadow:0 4px 14px rgba(0,0,0,.25)'
-      : `position:fixed;z-index:1000;width:${AVATAR_SIZE}px;height:${AVATAR_SIZE}px;padding:0;border:none;cursor:pointer;background:none`
+      : `position:fixed;z-index:1000;width:${avatarSize}px;height:${avatarSize}px;padding:0;border:none;cursor:pointer;background:none`
     // Horizontal moves reach the drag; vertical ones still scroll the page.
     pill.style.cssText += ';touch-action:pan-y'
     if (avatar === undefined) {
@@ -629,8 +642,8 @@ export function mountWebFloat(): () => void {
   const placePill = () => {
     if (pill === undefined) return
     const box = chatBox()?.getBoundingClientRect()
-    const size = avatar === undefined ? 34 : AVATAR_SIZE
-    const hang = avatar === undefined ? (box === undefined ? -96 : -6) : avatar.overhang * AVATAR_SIZE
+    const size = avatar === undefined ? 34 : avatarSize
+    const hang = avatar === undefined ? (box === undefined ? -96 : -6) : avatar.overhang * avatarSize
     let right = box === undefined ? 18 : Math.max(0, innerWidth - box.right + AVATAR_INSET)
     if (box !== undefined) {
       // Where a drag left her, kept inside the chat box as it moves or resizes.
