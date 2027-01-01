@@ -36,6 +36,8 @@ interface WebSettings {
   mode?: WebMode
   place?: WebPlace
   scope?: WebScope
+  /** The chat wallpaper as a layer of its own, behind the floating pet (independent of place). */
+  bg?: boolean
   /** As a background: how much of the page's own colour lies over her (%), and how soft she is (px of blur). */
   dim?: number
   blur?: number
@@ -229,16 +231,27 @@ export class WebBody {
 
   /** The overview's 在 dsh 中 control selects a scene, independently of the desktop switches. */
   setChatBackground(on: boolean): void {
-    if (!on) {
-      // Turning the wallpaper off is not turning her off: the floating pet
-      // comes back. Before scenes existed, `mode: 'off'` here also hid the pet
-      // and nothing in the UI could bring it back.
-      this.saveSettings({ mode: 'auto', place: 'pet' })
-      this.reload()
-      return
-    }
-    this.saveSettings({ mode: 'on', place: 'background', scope: 'chat' })
+    // The wallpaper is a layer of its own, behind the floating pet: the switch
+    // touches neither place nor mode, so the pet stays exactly where she is.
+    this.saveSettings({ bg: on })
     this.reload()
+  }
+
+  /** Is the wallpaper layer on (its own switch, independent of the pet). */
+  bgOn(): boolean {
+    return this.settings().bg === true
+  }
+
+  /** The scene behind the page while she floats: its video or photo, when the layer is on and she floats. */
+  backgroundMedia(): ShowMedia | undefined {
+    if (!this.bgOn() || this.place().place !== 'pet') return undefined
+    const id = this.scenePack()
+    if (id === undefined) return undefined
+    try {
+      return this.showcaseMedia()(id)
+    } catch {
+      return undefined
+    }
   }
 
   /** Choose where she is in the page, and have the page load what that shows. */

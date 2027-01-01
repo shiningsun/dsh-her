@@ -254,8 +254,11 @@ test('a background needs a scene, and the choice survives the other settings', (
     look([{ id: 'desk', name: '桌宠', pack: 'p-desk' }])
     assert.equal(web.place().place, 'pet', 'a bare web install can still use the pet')
     web.setChatBackground(true)
-    assert.deepEqual(web.place(), { place: 'background', scope: 'chat', canBackground: false })
-    assert.equal(web.shownPackId(), undefined)
+    // The wallpaper layer is a switch of its own: she keeps floating, and without a scene the layer has nothing to show.
+    assert.equal(web.place().place, 'pet')
+    assert.equal(web.bgOn(), true)
+    assert.equal(web.shownPackId(), 'p-desk')
+    assert.equal(web.backgroundMedia(), undefined)
 
     // With a scene it is, the mode stays what it was, and the scope is remembered.
     look([{ id: 'beach', name: '海边', pack: 'p-beach' }])
@@ -269,13 +272,14 @@ test('a background needs a scene, and the choice survives the other settings', (
     assert.equal(web.shownPackId(), 'p-desk')
     web.setPlace({ scope: 'page' })
     web.setVeil({ dim: 75, blur: 4 })
-    web.setChatBackground(true)
+    // The old coupled wallpaper mode is still there when it is chosen explicitly.
+    web.setPlace({ place: 'background' })
     assert.equal(web.config(false).mode, 'wallpaper')
     assert.equal(web.shownPackId(), 'p-beach')
-    assert.deepEqual(new WebBody(home).place(), { place: 'background', scope: 'chat', canBackground: true })
+    assert.deepEqual(new WebBody(home).place(), { place: 'background', scope: 'page', canBackground: true })
     assert.deepEqual(web.veil(), { dim: 75, blur: 4 })
     web.setChatBackground(false)
-    assert.equal(web.mode, 'off')
+    assert.equal(web.bgOn(), false)
     writeFileSync(join(home, 'web-body.json'), '{"mode":"on"}')
     assert.equal(web.shownPackId(), 'p-beach', 'legacy overview mode without an explicit placement')
     assert.equal(web.place().scope, 'chat')
@@ -333,4 +337,3 @@ test('her small picture moving: an uploaded clip becomes colour over mask, loopi
     rmSync(dir, { recursive: true, force: true })
   }
 })
-

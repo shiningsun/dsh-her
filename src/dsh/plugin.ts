@@ -1490,7 +1490,7 @@ function run(ctx: Context, config: HerConfig, people: Characters, switchTo: (cid
           // With no desktop body the brain itself knows her packs (docs/网页身体设计.md).
           packs: body === undefined ? webBody.packList() : bodyPacks,
           ...((body === undefined ? webBody.activeId() : activePack) === undefined ? {} : { activePack: body === undefined ? webBody.activeId()! : activePack! }),
-          web: { mode: webBody.mode, connected: webBody.connected, show: webShown(), ...webBody.place(), veil: webBody.veil(), ...(webAvatar() === undefined ? {} : { avatar: webAvatar()! }) },
+          web: { mode: webBody.mode, connected: webBody.connected, show: webShown(), ...webBody.place(), veil: webBody.veil(), bg: webBody.bgOn(), ...(webAvatar() === undefined ? {} : { avatar: webAvatar()! }) },
           ...(bodyMode === undefined ? {} : { mode: bodyMode }),
           ...(body !== undefined && wallpaperFailed ? { wallpaperFailed: true } : {}),
           ...(bodyLook === undefined ? {} : { look: bodyLook }),
@@ -1947,8 +1947,10 @@ function run(ctx: Context, config: HerConfig, people: Characters, switchTo: (cid
         ? `/api/dsh-her/web/skin-file?id=${encodeURIComponent(skinId ?? '')}&f=${encodeURIComponent(introAt.split(/[/\\]/).pop() ?? '')}`
         : `/api/dsh-her/web/library-file?row=intro&name=${encodeURIComponent(intro.source)}`
       const pixelBg = herOff ? undefined : pixels.worn()
+      const bgMedia = webBody.backgroundMedia()
       return {
         cid, show: webShown(remote), pill: pillShown(), veil: webBody.veil(), mode: webBody.mode, place, scope, canBackground, focus: initiative.focused,
+        bg: { on: webBody.bgOn(), ...(bgMedia === undefined ? {} : { media: bgMedia }) },
         ...(open === undefined ? {} : { open }), ...(page === undefined ? {} : { page }), ...(chat ? { chat } : {}), ...(avatar === undefined ? {} : { avatar }),
         ...(skin === undefined ? {} : { skin }), ...(introClip === undefined ? {} : { intro: { url: introClip, when: intro.when } }),
         ...(pixelIntro === undefined ? {} : { intro: { pixel: { id: pixelIntro, look: intro.look }, when: intro.when } }),
