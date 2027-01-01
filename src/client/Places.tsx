@@ -20,14 +20,15 @@ const Her = ({ x, y, s = 1 }: { x: number; y: number; s?: number }) => (
 const PICTURES: Record<string, ReactNode> = {
   wallpaper: <><rect x="2" y="3" width="52" height="34" rx="4" fill="color-mix(in srgb, var(--her-ink) 22%, transparent)" stroke="var(--her-ink)" strokeWidth="1.4" /><Her x={41} y={18} s={1.25} /><rect x="8" y="9" width="24" height="17" rx="2" {...frame} fill="var(--her-paper)" /><path d="M8 13.5h24" {...frame} /></>,
   overlay: <><rect x="2" y="3" width="52" height="34" rx="4" {...frame} /><rect x="8" y="9" width="30" height="20" rx="2" {...frame} /><path d="M8 13.5h30" {...frame} /><Her x={42} y={22} s={1.25} /></>,
+  pet: <><rect x="2" y="3" width="52" height="34" rx="4" {...frame} opacity=".45" /><rect x="26" y="10" width="24" height="20" rx="4" {...frame} fill="var(--her-paper)" /><Her x={44} y={17} /></>,
   web: <><rect x="16" y="10" width="38" height="27" fill="var(--her-ink)" opacity=".22" /><rect x="2" y="3" width="52" height="34" rx="4" {...frame} /><path d="M2 10h52M16 10v27M21 16h14M21 20h9M21 30h26" {...frame} /><Her x={43} y={16} /></>,
   avatar: <><rect x="2" y="3" width="52" height="34" rx="4" {...frame} /><rect x="9" y="22" width="38" height="10" rx="5" {...frame} /><circle cx="39" cy="19" r="4.6" fill="var(--her-ink)" /></>,
   tray: <><rect x="2" y="3" width="52" height="34" rx="4" {...frame} /><path d="M2 11h52" {...frame} /><rect x="38" y="5" width="10" height="4" rx="2" fill="var(--her-ink)" /></>,
 }
 const Picture = ({ name }: { name: string }) => <svg className="her-place-pic" viewBox="0 0 56 40" aria-hidden="true">{PICTURES[name]}</svg>
 
-/** The five switches as the page shows them, in this order. */
-type PlaceKey = 'wallpaper' | 'overlay' | 'web' | 'avatar' | 'tray'
+/** The six switches as the page shows them, in this order. */
+type PlaceKey = 'wallpaper' | 'overlay' | 'pet' | 'web' | 'avatar' | 'tray'
 
 export function chatBackgroundOn(state: StateView): boolean {
   const web = state.body.web
@@ -54,6 +55,7 @@ export function PlacesRow({ state, apply }: { state: StateView; apply: Apply }) 
   const tiles: Array<{ key: PlaceKey; label: string; on: boolean; disabled: boolean; note?: string; change: (on: boolean) => Partial<StateView['places']> }> = [
     { key: 'wallpaper', label: t('壁纸里', 'In wallpaper'), on: offered && p.wallpaper, disabled: !offered, change: on => ({ wallpaper: on }) },
     { key: 'overlay', label: t('桌面上', 'On desktop'), on: offered && p.overlay, disabled: !offered, change: on => ({ overlay: on }) },
+    { key: 'pet', label: t('浮动桌宠', 'Floating pet'), on: body.web.mode !== 'off', disabled: false, change: on => ({ pet: on }) },
     { key: 'web', label: t('在 dsh 中', 'In dsh'), on: webOn, disabled: false, change: on => ({ web: on }) },
     { key: 'avatar', label: t('dsh对话框上', 'On dsh chat box'), on: p.avatar, disabled: false, change: on => ({ avatar: on }) },
     { key: 'tray', label: state.platform === 'win32' ? t('托盘图标', 'Tray icon') : t('菜单栏图标', 'Menu bar icon'), on: offered && p.tray, disabled: !offered, change: on => ({ tray: on }) },

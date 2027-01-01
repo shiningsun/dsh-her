@@ -160,7 +160,7 @@ export interface StateView {
   presets: { list: Preset[]; active?: { id: string; state: 'downloading' | 'failed'; done: number; total: number; error?: string } }
   starter?: StarterProgress
   /** Where she appears, each on its own (§13). The desktop ones are the desktop body's; `holdKey`: hold a key in any program to talk. */
-  places: { wallpaper: boolean; overlay: boolean; web: boolean; webAlways: boolean; avatar: boolean; tray: boolean; holdKey: boolean; petScale: number }
+  places: { wallpaper: boolean; overlay: boolean; web: boolean; webAlways: boolean; avatar: boolean; tray: boolean; holdKey: boolean; pet?: boolean; petScale: number }
   /** What she shows now in the wallpaper and floating on top, for the picture on 总览. */
   show: { desktop?: ShowMedia; pet?: ShowMedia }
   /** Her 三视图 (素材库's `sheet` row): what every other picture and clip of her is made from. */
@@ -297,7 +297,7 @@ export interface ApiRuntime {
   /** 纯聊模式: her scenes to go round, and her figure. */
   chatScenes(): { name: string; scenes: ShowMedia[]; pet?: ShowMedia }
   wakeSet(change: Partial<WakeSettings>): void
-  placesSet(change: { wallpaper?: boolean; overlay?: boolean; web?: boolean; webAlways?: boolean; avatar?: boolean; tray?: boolean; holdKey?: boolean; petScale?: number }): void
+  placesSet(change: { wallpaper?: boolean; overlay?: boolean; web?: boolean; webAlways?: boolean; avatar?: boolean; tray?: boolean; holdKey?: boolean; pet?: boolean; petScale?: number }): void
   webSetMode(mode: WebMode): void
   /** The newest plugin on npm, for hosts without dshmarket (which otherwise answers this). */
   pluginLatest(): Promise<{ latest: string; updateAvailable: boolean }>
@@ -636,7 +636,7 @@ export function apiHandlers(rt: ApiRuntime): Record<string, Handler> {
     },
     '/places': async body => {
       const change: Record<string, boolean | number> = {}
-      for (const key of ['wallpaper', 'overlay', 'web', 'webAlways', 'avatar', 'tray', 'holdKey']) if (typeof body[key] === 'boolean') change[key] = body[key] as boolean
+      for (const key of ['wallpaper', 'overlay', 'web', 'webAlways', 'avatar', 'tray', 'holdKey', 'pet']) if (typeof body[key] === 'boolean') change[key] = body[key] as boolean
       if (typeof body.petScale === 'number') change.petScale = body.petScale
       if (Object.keys(change).length === 0) throw new ApiError('没有要改的')
       rt.placesSet(change)
