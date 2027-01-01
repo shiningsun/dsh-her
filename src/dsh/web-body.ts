@@ -230,7 +230,11 @@ export class WebBody {
   /** The overview's 在 dsh 中 control selects a scene, independently of the desktop switches. */
   setChatBackground(on: boolean): void {
     if (!on) {
-      this.mode = 'off'
+      // Turning the wallpaper off is not turning her off: the floating pet
+      // comes back. Before scenes existed, `mode: 'off'` here also hid the pet
+      // and nothing in the UI could bring it back.
+      this.saveSettings({ mode: 'auto', place: 'pet' })
+      this.reload()
       return
     }
     this.saveSettings({ mode: 'on', place: 'background', scope: 'chat' })
