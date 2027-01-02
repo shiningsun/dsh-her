@@ -9,7 +9,7 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
-import { DESIGN_FORMAT, DESIGN_ROWS, freeName, parseDesignManifest, planDesign, versionAtLeast, type DesignManifest, type DesignPlan, type DesignRow } from '../core/design-pack.ts'
+import { DESIGN_FORMAT, DESIGN_ROWS, MAX_DESIGN_BYTES, freeName, parseDesignManifest, planDesign, versionAtLeast, type DesignManifest, type DesignPlan, type DesignRow } from '../core/design-pack.ts'
 import { MAX_PROMPT_CHARS } from '../core/design-prompts.ts'
 import { communityReadme, inheritCommunity, readCommunity, sourceLink, type Community, type ExportPart, type RightsSource } from '../core/design-credits.ts'
 import type { PixelStyle } from '../core/pixel.ts'
@@ -149,14 +149,16 @@ export class DesignPacks {
     if (!/^[\w-]{8,64}$/.test(token)) throw new Error('没有这个设计包（重新选一次文件）')
     const path = join(this.pending, `${token}.zip`)
     if (!existsSync(path)) throw new Error('没有这个设计包（重新选一次文件）')
-    const { plan, problems } = planDesign(readZip(readFileSync(path)))
+    // The pack's own budget (500 MB uncompressed) rules here, not readZip's 80 MB default for skin zips:
+    // a design with a few minutes of clips is well past 80 MB and planDesign checks the real ceiling anyway.
+    const { plan, problems } = planDesign(readZip(readFileSync(path), MAX_DESIGN_BYTES))
     if (plan === undefined) throw new Error(problems.join('；'))
     return plan
   }
 
   /** Keep the zip for a while and say what is in it; nothing is put in yet. */
   preview(zip: Uint8Array): DesignPreview {
-    const { plan, problems } = planDesign(readZip(zip))
+    const { plan, problems } = planDesign(readZip(zip, MAX_DESIGN_BYTES))
     if (plan === undefined) throw new Error(problems.join('；'))
     // Packs looked at and not put in do not pile up.
     if (existsSync(this.pending)) for (const f of readdirSync(this.pending)) if (Date.now() - statSync(join(this.pending, f)).mtimeMs > 24 * 3_600_000) rmSync(join(this.pending, f), { force: true })
