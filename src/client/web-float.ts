@@ -406,7 +406,7 @@ export function mountWebFloat(): () => void {
     const at = anchor !== undefined && anchor.width > 0
       ? `right:${Math.max(12, innerWidth - anchor.right)}px;bottom:${Math.max(12, innerHeight - anchor.top + 8)}px`
       : `left:${Math.round((innerWidth - width) / 2)}px;bottom:24px`
-    holder.style.cssText = `position:fixed;z-index:1003;width:${width}px;${at}`
+    holder.style.cssText = `position:fixed;z-index:1003;width:auto;max-width:calc(100vw - 24px);${at}`
     document.body.appendChild(holder)
     const refreshBar = async () => {
       try {
