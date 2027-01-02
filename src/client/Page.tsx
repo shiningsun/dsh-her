@@ -23,6 +23,7 @@ import { Showcase, SheetCard } from './Showcase.tsx'
 import { VoicePlugins, VoiceServices } from './VoiceServices.tsx'
 import { CharacterStrip, onChanging, switchCharacter, type Changing } from './Characters.tsx'
 import { PlacesRow } from './Places.tsx'
+import { desktopStatus, wallpaperStatus } from './desktop-status.ts'
 import { AllSettings, type Tile } from './Overview.tsx'
 import { DesignMap } from './DesignMap.tsx'
 import { FollowAlong } from './FollowAlong.tsx'
@@ -335,12 +336,13 @@ function Manage({ state, apply, onWizard }: { state: StateView; apply: Apply; on
   const speaking = state.voice.speaking.status
   const pack = body.packs.find(p => p.packId === body.activePack)
   const tucked = tuckedAway(state)
+  const desktop = desktopOffered(body) ? desktopStatus(body) : undefined
 
   /** A dot in the list where something wants attention. */
   const dots: Partial<Record<Section, Tone>> = {
     ...(state.model === null || state.problem !== undefined ? { model: 'bad' as const } : {}),
     ...(speaking === 'no-key' || speaking === 'no-quota' || speaking === 'failed' ? { voice: 'bad' as const } : {}),
-    ...(!here && !state.off && !tucked ? { about: 'warn' as const } : {}),
+    ...(desktop?.tone === 'bad' ? { about: 'bad' as const } : !here && !state.off && !tucked ? { about: 'warn' as const } : {}),
     ...(here && pack === undefined ? { look: 'warn' as const } : {}),
     ...(state.voice.status === 'failed' ? { speak: 'warn' as const } : {}),
   }
@@ -496,7 +498,7 @@ function Manage({ state, apply, onWizard }: { state: StateView; apply: Apply; on
           {section === 'about' && (
             <>
               <Card title={t('版本和更新', 'Version and updates')}><UpdateBar state={state} apply={apply} /></Card>
-              <Card title={t('桌面程序', 'Desktop app')} badge={<><Dot tone={here ? 'ok' : body.running ? 'warn' : 'off'} />{desktopHere(body) ? t('已连上', 'Connected') : body.web.connected ? t('她在网页里', 'She is on the web') : body.running ? t('正在连', 'Connecting') : t('没连上', 'Not connected')}</>}>
+              <Card title={t('桌面程序', 'Desktop app')} badge={<><Dot tone={desktop?.tone ?? (body.web.connected ? 'ok' : 'off')} />{desktop?.label ?? (body.web.connected ? t('她在网页里', 'She is on the web') : t('没连上', 'Not connected'))}</>}>
                 <BodyStatus state={state} apply={apply} />
                 <p className="her-faint">{t('她出现在哪儿（壁纸、桌面、dsh 对话背景、对话框上的头像、菜单栏图标），在「总览」那张图下面的开关里选。', 'Choose where she appears (wallpaper, desktop, dsh chat background, avatar on the chat box, or menu bar icon) using the switches below the picture on Overview.')}</p>
               </Card>
@@ -543,11 +545,14 @@ function Hero({ state, apply }: { state: StateView; apply: Apply }) {
   const t = useT()
   const body = state.body
   const avatar = body.web.avatar
+  const wallpaper = desktopOffered(body) && state.places.wallpaper && (body.running || body.canStart) ? wallpaperStatus(body) : undefined
   const where: { tone: Tone; text: string } = state.off
     ? { tone: 'off', text: t('关着：不显示、不听、不说话', 'Off: hidden, not listening, and not speaking') }
+    : wallpaper && wallpaper.tone !== 'ok' ? { tone: wallpaper.tone, text: `${t('壁纸', 'Wallpaper')} · ${wallpaper.label}` }
     : desktopHere(body) ? { tone: 'ok', text: `${t('在桌面上', 'On the desktop')} · ${body.mode === undefined ? '' : MODE_TEXT(t)[body.mode]?.title ?? body.mode}` }
+    : desktopOffered(body) && body.connectionIssue ? { tone: 'bad', text: `${t('桌面程序', 'Desktop app')} · ${desktopStatus(body).label}` }
     : body.web.connected ? { tone: 'ok', text: `${t('在 dsh 网页里', 'In the dsh web app')} · ${body.web.place === 'pet' ? t('桌宠', 'Desktop pet') : t('背景', 'Background')}` }
-    : body.running ? { tone: 'warn', text: t('桌面程序正在连…', 'Connecting to the desktop app…') }
+    : desktopOffered(body) && body.running ? { tone: 'warn', text: t('桌面程序正在连…', 'Connecting to the desktop app…') }
     : tuckedAway(state) ? { tone: 'off', text: t('在这个网页里收起来了', 'Hidden on this web page') }
     : { tone: 'warn', text: t('身体没连上', 'Her body is not connected') }
   const c = state.character
@@ -635,7 +640,7 @@ function Home({ state, apply, go, designs }: { state: StateView; apply: Apply; g
     ] },
     { title: t('系统', 'System'), tiles: [
       { icon: 'model', label: t('模型', 'Model'), value: state.model === null ? t('没有可用的', 'None available') : state.model.model, to: 'model' },
-      { icon: 'body', label: t('桌面程序', 'Desktop App'), value: desktopHere(body) ? t('已连上', 'Connected') : body.running ? t('正在连', 'Connecting') : desktopOffered(body) ? t('没在运行', 'Not running') : t('这台设备上没有', 'Not available on this device'), to: 'about' },
+      { icon: 'body', label: t('桌面程序', 'Desktop App'), value: desktopOffered(body) ? desktopStatus(body).label : t('这台设备上没有', 'Not available on this device'), to: 'about' },
       { icon: 'about', label: t('关于', 'About'), value: `dsh-her ${state.version}`, to: 'about' },
     ] },
   ]

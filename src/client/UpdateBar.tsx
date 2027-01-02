@@ -88,8 +88,9 @@ export function UpdateBar({ state, apply }: { state: StateView; apply: Apply }) 
   const t = useT()
   const [plugin, setPlugin] = useState<Plugin>({ kind: 'idle' })
   const install = state.body.install
-  const web = !desktopHere(state.body) && (state.body.web.connected || !desktopOffered(state.body))
-  const bodyVersion = web ? t('网页里', 'Web') : install.dev ? t(`${state.body.info?.version ?? ''} 开发版`, `${state.body.info?.version ?? ''} (development)`).trim() : state.body.info?.version ?? install.installed ?? t('未安装', 'Not installed')
+  const web = !desktopHere(state.body) && !desktopOffered(state.body)
+  const bodyVersion = web ? t('网页里', 'Web') : install.dev ? t(`${state.body.info?.version ?? ''} 开发版`, `${state.body.info?.version ?? ''} (development)`).trim()
+    : state.body.info?.version ?? (install.installed ? t(`${install.installed}（已安装，未连接）`, `${install.installed} (installed, not connected)`) : t('未安装', 'Not installed'))
   const bodyBusy = install.state === 'checking' || install.state === 'downloading' || install.state === 'installing'
 
   // A quiet look when the page opens (a recent answer is fine); the button asks again.

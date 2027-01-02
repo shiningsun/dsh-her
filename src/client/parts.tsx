@@ -10,7 +10,8 @@ import { choiceClass, choiceNote, SERVICE_SHORT, voiceLabel, type Translator } f
 import { desktopHere, desktopOffered, herApi, modelCatalog, playAudio, remotePage, type ModelGroup, type Result, type StateView } from './api.ts'
 import { BodyManual } from './BodyManual.tsx'
 import { MingSection } from './MingVoice.tsx'
-import { VeilSliders } from './Places.tsx'
+import { DesktopNotice, VeilSliders } from './Places.tsx'
+import { desktopStatus } from './desktop-status.ts'
 import { DashscopeKey } from './VoiceServices.tsx'
 import type { VoicesView } from './api.ts'
 import { insideFolder, uploadFiles, worthSending, type UploadProgress } from './upload.ts'
@@ -31,15 +32,9 @@ export function Dot({ tone }: { tone: 'ok' | 'warn' | 'bad' | 'off' }) {
 
 export function BodyStatus({ state, apply }: { state: StateView; apply: Apply }) {
   const t = useT()
-  const [message, setMessage] = useState<string>()
   const [manual, setManual] = useState(false)
   const body = state.body
   const install = body.install
-  const start = async () => {
-    const result = await herApi.startBody()
-    if (result.ok) setMessage(result.message)
-    await apply(Promise.resolve(result))
-  }
   const busy = install.state === 'checking' || install.state === 'downloading' || install.state === 'installing'
   const progress = busy && (
     <div>
@@ -87,26 +82,20 @@ export function BodyStatus({ state, apply }: { state: StateView; apply: Apply })
   }
   return (
     <div>
-      {body.web.connected
-        ? <p><Dot tone="ok" />{t(`她现在住在这个网页里（${webWhere(t, body.web)}）。也可以装桌面程序，让她住在桌面上：`, `She currently lives on this web page (${webWhere(t, body.web)}). You can also install the desktop app so she can live on your desktop:`)}</p>
-        : <p><Dot tone={body.running ? 'warn' : 'bad'} />{body.running ? t('身体在运行，正在连接…', 'The desktop app is running and connecting…') : t('身体还没运行', 'The desktop app is not running yet')}</p>}
+      {body.web.connected && <p><Dot tone="ok" />{t(`她现在住在这个网页里（${webWhere(t, body.web)}）。`, `She currently lives on this web page (${webWhere(t, body.web)}).`)}</p>}
+      {(body.running || body.canStart || body.connectionIssue) && <DesktopNotice status={desktopStatus(body)} apply={apply} />}
       {!body.running && !body.canStart && <InstallWays state={state} />}
-      {!body.running && (
+      {!body.running && !body.canStart && !busy && (
         <div className="her-row">
-          {body.canStart
-            ? <button className="her-btn primary" onClick={() => void start()}>{t('启动身体', 'Start desktop app')}</button>
-            : !busy && <>
-                <button className="her-btn primary" onClick={() => { setManual(false); void apply(install.choice === 'dsh' ? herApi.bodyChoose('both') : herApi.installBody()) }}>{install.choice === 'dsh' ? t('改成 dsh + 桌面版', 'Switch to dsh + desktop') : install.state === 'failed' ? t('再下载一次', 'Download again') : t('直接下载安装', 'Download and install')}</button>
-                <button className={`her-btn ${manual ? 'primary' : ''}`} onClick={() => setManual(!manual)}>{t('用下载软件下载', 'Use a download manager')}</button>
-                {install.choice !== 'dsh' && <button className="her-btn" onClick={() => void apply(herApi.bodyChoose('dsh'))}>{t('只要 dsh 版', 'dsh only')}</button>}
-                <span className="her-muted">{t('桌面程序是一个单独的小程序（Mac 约 150 MB，Windows 约 210 MB），装在 dsh-her 自己的文件夹里，装好就自动启动。直接下载慢的话，可以复制链接用下载软件下。', 'The desktop app is a separate small program (about 150 MB on Mac and 210 MB on Windows), installed in dsh-her’s own folder and started automatically after installation. If the direct download is slow, copy the link into a download manager.')}</span>
-              </>}
+          <button className="her-btn primary" onClick={() => { setManual(false); void apply(install.choice === 'dsh' ? herApi.bodyChoose('both') : herApi.installBody()) }}>{install.choice === 'dsh' ? t('改成 dsh + 桌面版', 'Switch to dsh + desktop') : install.state === 'failed' ? t('再下载一次', 'Download again') : t('直接下载安装', 'Download and install')}</button>
+          <button className={`her-btn ${manual ? 'primary' : ''}`} onClick={() => setManual(!manual)}>{t('用下载软件下载', 'Use a download manager')}</button>
+          {install.choice !== 'dsh' && <button className="her-btn" onClick={() => void apply(herApi.bodyChoose('dsh'))}>{t('只要 dsh 版', 'dsh only')}</button>}
+          <span className="her-muted">{t('桌面程序是一个单独的小程序（Mac 约 150 MB，Windows 约 210 MB），装在 dsh-her 自己的文件夹里，装好就自动启动。直接下载慢的话，可以复制链接用下载软件下。', 'The desktop app is a separate small program (about 150 MB on Mac and 210 MB on Windows), installed in dsh-her’s own folder and started automatically after installation. If the direct download is slow, copy the link into a download manager.')}</span>
         </div>
       )}
       {progress}
       {failed}
       {manual && !body.canStart && <BodyManual apply={apply} onInstalled={() => setManual(false)} />}
-      {message !== undefined && <p className="her-muted">{message}</p>}
     </div>
   )
 }
@@ -541,6 +530,8 @@ export function VoicePicker({ state, apply, onSaved, saveLabel }: { state: State
   const [speed, setSpeed] = useState(inUse.speed)
   const [error, setError] = useState<string>()
   const [playing, setPlaying] = useState<string>()
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<string>()
   // One service at a time (tabs), starting on the one she uses.
   /** Local Ming cannot run where dsh runs (Windows for now): its tab is grey. */
   const mingOff = state.voice.ming.state === 'unsupported'
@@ -574,6 +565,8 @@ export function VoicePicker({ state, apply, onSaved, saveLabel }: { state: State
   const serviceShort = SERVICE_SHORT(t)
   const { status: speaking, error: speakingError } = state.voice.speaking
   const listen = async (which: string) => {
+    if (saving) return
+    setSaveError(undefined)
     setTrying(which)
     setPlaying(which)
     setError(undefined)
@@ -583,7 +576,13 @@ export function VoicePicker({ state, apply, onSaved, saveLabel }: { state: State
     else setError(result.message)
   }
   const save = async () => {
-    if (await apply(herApi.saveCharacter({ voice: trying, speed }))) onSaved?.()
+    setSaving(true)
+    setSaveError(undefined)
+    const result = await herApi.saveCharacter({ voice: trying, speed })
+    setSaving(false)
+    // Keep failures beside the confirmation button, even after the next state poll.
+    if (!result.ok) return setSaveError(result.message)
+    if (await apply(Promise.resolve(result))) onSaved?.()
   }
   const changed = trying !== inUse.id || speed !== inUse.speed
   return (
@@ -643,14 +642,17 @@ export function VoicePicker({ state, apply, onSaved, saveLabel }: { state: State
       )}
       <div className="her-row">
         <span className="her-muted">{t('语速 ', 'Speed ')}{speed.toFixed(1)}</span>
-        <input type="range" min={0.7} max={1.4} step={0.1} value={speed} onChange={e => setSpeed(Number(e.target.value))} />
-        <button className="her-btn" disabled={speaking === 'off'} onClick={() => void listen(trying)}>{t('用这个语速试听', 'Preview at this speed')}</button>
+        <input type="range" min={0.7} max={1.4} step={0.1} disabled={saving} value={speed} onChange={e => { setSaveError(undefined); setSpeed(Number(e.target.value)) }} />
+        <button className="her-btn" disabled={saving || speaking === 'off'} onClick={() => void listen(trying)}>{t('用这个语速试听', 'Preview at this speed')}</button>
       </div>
       {changed && (
         <div className="her-pending">
-          <span>{t(`你在试「${labelOf(trying)}」`, `You are previewing "${labelOf(trying)}"`)}{speed !== inUse.speed ? t(`，语速 ${speed.toFixed(1)}`, ` at speed ${speed.toFixed(1)}`) : ''}{t('，还没换上。', ' and have not switched yet.')}{paidOf(trying) ? t('这个音色收费：换上以后她每说一句都会计费。', 'This is a paid voice: every sentence she speaks will be billed after you switch.') : ''}</span>
-          <button className="her-btn primary" onClick={() => void save()}>{onSaved === undefined ? t(`换成「${labelOf(trying)}」`, `Switch to "${labelOf(trying)}"`) : saveLabel ?? t('用这个声音', 'Use this voice')}</button>
-          <button className="her-btn" onClick={() => { setTrying(inUse.id); setSpeed(inUse.speed) }}>{t('不换了', 'Keep current voice')}</button>
+          <span>
+            {t(`你在试「${labelOf(trying)}」`, `You are previewing "${labelOf(trying)}"`)}{speed !== inUse.speed ? t(`，语速 ${speed.toFixed(1)}`, ` at speed ${speed.toFixed(1)}`) : ''}{t('，还没换上。', ' and have not switched yet.')}{paidOf(trying) ? t('这个音色收费：换上以后她每说一句都会计费。', 'This is a paid voice: every sentence she speaks will be billed after you switch.') : ''}
+            {saveError !== undefined && <strong className="her-error" role="alert" style={{ display: 'block' }}>{t('声音没保存成功：', 'Voice could not be saved: ')}{saveError}</strong>}
+          </span>
+          <button className="her-btn primary" disabled={saving} onClick={() => void save()}>{saving ? t('正在保存…', 'Saving…') : onSaved === undefined ? t(`换成「${labelOf(trying)}」`, `Switch to "${labelOf(trying)}"`) : saveLabel ?? t('用这个声音', 'Use this voice')}</button>
+          <button className="her-btn" disabled={saving} onClick={() => { setSaveError(undefined); setTrying(inUse.id); setSpeed(inUse.speed) }}>{t('不换了', 'Keep current voice')}</button>
         </div>
       )}
       {!changed && onSaved !== undefined && <div className="her-row"><button className="her-btn primary" onClick={() => onSaved()}>{saveLabel ?? t('用这个声音', 'Use this voice')}</button></div>}

@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { desktopOffered, herApi, remotePage, type StateView } from './api.ts'
 import { useT } from './i18n.tsx'
+import { desktopStatus, wallpaperStatus, type DesktopStatus } from './desktop-status.ts'
 import type { Apply } from './parts.tsx'
 
 const frame = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
@@ -33,7 +34,31 @@ type PlaceKey = 'wallpaper' | 'overlay' | 'pet' | 'web' | 'avatar' | 'tray'
 export function chatBackgroundOn(state: StateView): boolean {
   const web = state.body.web
   // The wallpaper is its own layer now: on from its flag, or the old coupled wallpaper mode.
-  return web.bg === true || (web.place === 'background' && web.scope === 'chat' && state.places.web && (remotePage || state.places.webAlways || !state.body.running))
+  return web.bg === true || (web.place === 'background' && web.scope === 'chat' && state.places.web && (remotePage || state.places.webAlways || !state.body.running || !!state.body.connectionIssue))
+}
+
+/** Same recovery action here and in 关于. A retry keeps the saved selection. */
+export function DesktopNotice({ status, apply }: { status: DesktopStatus; apply: Apply }) {
+  const t = useT()
+  const [pending, setPending] = useState(false)
+  const { action, detail, tone } = status
+  if (!detail) return null
+  const recover = async () => {
+    setPending(true)
+    try {
+      await apply(action === 'retry' ? herApi.places({ wallpaper: true }) : action === 'restart' ? herApi.restartBody() : herApi.startBody())
+    } finally {
+      setPending(false)
+    }
+  }
+  return (
+    <p className={tone === 'bad' ? 'her-danger' : 'her-muted'} role="status">
+      <span className={`her-dot ${tone}`} />{detail}
+      {action && <button type="button" className="her-btn small" disabled={pending} onClick={() => void recover()}>
+        {pending ? t('处理中…', 'Working…') : action === 'retry' ? t('重试壁纸', 'Retry wallpaper') : action === 'restart' ? t('重启桌面程序', 'Restart desktop app') : t('启动桌面程序', 'Start desktop app')}
+      </button>}
+    </p>
+  )
 }
 
 /**
@@ -60,7 +85,8 @@ export function PlacesRow({ state, apply }: { state: StateView; apply: Apply }) 
     { key: 'avatar', label: t('dsh对话框上', 'On dsh chat box'), on: p.avatar, disabled: false, change: on => ({ avatar: on }) },
     { key: 'tray', label: state.platform === 'win32' ? t('托盘图标', 'Tray icon') : t('菜单栏图标', 'Menu bar icon'), on: offered && p.tray, disabled: !offered, change: on => ({ tray: on }) },
   ]
-  const waiting = offered && !body.connected
+  const wallpaper = !state.off && offered && p.wallpaper ? wallpaperStatus(body) : undefined
+  const notice = wallpaper ?? (!state.off && offered && !body.connected ? desktopStatus(body) : undefined)
   // Her size: seen on the slider at once, sent once the hand stops (a new size means a new window on the desktop).
   const [scale, setScale] = useState(p.petScale)
   const timer = useRef<ReturnType<typeof setTimeout>>()
@@ -92,18 +118,16 @@ export function PlacesRow({ state, apply }: { state: StateView; apply: Apply }) 
         {tiles.map(tile => (
           <label key={tile.key} className={`her-place-tile${tile.on ? ' on' : ''}${tile.disabled ? ' disabled' : ''}`} title={tile.disabled ? t('这台设备上没有桌面程序', 'No desktop app on this device') : undefined}>
             <Picture name={tile.key} />
-            <span>{tile.label}</span>
+            <span className="her-place-label">
+              {tile.label}
+              {tile.key === 'wallpaper' && wallpaper && <small role="status"><span className={`her-dot ${wallpaper.tone}`} />{wallpaper.label}</small>}
+            </span>
             <input type="checkbox" aria-label={tile.label} checked={tile.on} disabled={tile.disabled || state.off} onChange={e => set(tile.change(e.target.checked))} />
           </label>
         ))}
       </div>
-      {!state.off && offered && p.wallpaper && body.wallpaperFailed && (
-        <p className="her-warn" role="status">
-          {t('Windows 没能把壁纸放到桌面图标后面。', 'Windows could not put the wallpaper behind the desktop icons.')}
-          <button className="her-btn link" type="button" onClick={() => set({ wallpaper: true })}>{t('重试', 'Retry')}</button>
-        </p>
-      )}
-      {(webOn || (offered && p.wallpaper)) && !body.web.canBackground
+      {notice && <DesktopNotice status={notice} apply={apply} />}
+      {(webOn || (offered && p.wallpaper)) && !body.web.canBackground && wallpaper === undefined
         ? <p className="her-warn">{t('还没有壁纸场景。请在「设计图 → 壁纸 → 平时」添加图片或视频。', 'No wallpaper scene yet. Add a picture or video under "Design → Wallpaper → Everyday".')}</p>
         : <p className="her-muted">{offered && t('「壁纸里」把场景铺在桌面图标后面。', '"In wallpaper" lays the scene behind the desktop icons.')}{t('「在 dsh 中」只设置对话背景，「dsh对话框上」只控制小头像。', '"In dsh" only sets the chat background; "On dsh chat box" only controls the small avatar.')}</p>}
       {webOn && body.web.canBackground && <details className="her-more"><summary>{t('调整对话背景的遮罩和朦胧', 'Adjust the chat background dim and blur')}</summary><VeilSliders state={state} apply={apply} /></details>}
@@ -123,7 +147,6 @@ export function PlacesRow({ state, apply }: { state: StateView; apply: Apply }) 
       </div>
       {state.off && <p className="her-faint">{t('她关着：右上角打开后，这几个开关才起作用。', 'She is off: turn her on in the upper-right corner before these switches take effect.')}</p>}
       {!state.off && !offered && <p className="her-faint">{t('这台设备上没有桌面程序：壁纸里、桌面上、菜单栏图标用不了。', 'No desktop app on this device: wallpaper, desktop, and menu bar icon are unavailable.')}</p>}
-      {!state.off && waiting && <p className="her-faint">{t('桌面程序还没连上：壁纸里、桌面上、菜单栏图标在它连上后生效。', 'The desktop app is not connected yet: wallpaper, desktop, and menu bar icon will take effect once it connects.')}</p>}
       {!state.off && offered && !p.wallpaper && !p.overlay && <p className="her-warn">{t('桌面上两处都关了：桌面上看不到她，但她还在听、还会出声，快捷键也能叫出对话小条。', 'Both desktop locations are off: you cannot see her on the desktop, but she can still listen and speak, and the shortcut can still open the chat bar.')}</p>}
     </section>
   )
