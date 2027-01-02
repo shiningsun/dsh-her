@@ -28,14 +28,15 @@ export const HOLD_KEY = 'AltRight'
 
 const STYLE = `
 .her-bar { --bar-bg: var(--her-bar-bg, rgba(24, 26, 38, 0.94)); --bar-text: var(--her-bar-text, #f2f3f8); --bar-accent: var(--her-bar-accent, #7fb2ff);
-  box-sizing: border-box; width: 100%; padding: 12px 12px 10px; border-radius: 18px; background: var(--bar-bg); color: var(--bar-text);
+  box-sizing: border-box; width: min(440px, calc(100vw - 24px)); min-width: 300px; max-width: calc(100vw - 24px); min-height: 120px; max-height: calc(100vh - 48px);
+  display: flex; flex-direction: column; resize: both; overflow: hidden; padding: 12px 12px 10px; border-radius: 18px; background: var(--bar-bg); color: var(--bar-text);
   font: 14px/1.5 -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
   box-shadow: 0 14px 40px rgba(0, 0, 0, 0.38), 0 0 0 1px color-mix(in srgb, var(--bar-accent) 38%, transparent); backdrop-filter: blur(18px) saturate(1.3); -webkit-backdrop-filter: blur(18px) saturate(1.3); }
 .her-bar * { box-sizing: border-box; }
-.her-bar-lines { display: flex; flex-direction: column; gap: 6px; max-height: 190px; overflow: hidden; justify-content: flex-end; margin-bottom: 10px; }
+.her-bar-lines { display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-bottom: 10px; }
 .her-bar-lines:empty { display: none; }
 .her-bar-line { align-self: flex-start; max-width: 88%; padding: 6px 11px; border-radius: 14px 14px 14px 4px; font-size: 13.5px; line-height: 1.5;
-  background: color-mix(in srgb, var(--bar-accent) 18%, transparent); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  background: color-mix(in srgb, var(--bar-accent) 18%, transparent); overflow-wrap: anywhere; }
 .her-bar-line b { display: none; }
 .her-bar-line.you { align-self: flex-end; border-radius: 14px 14px 4px 14px; background: color-mix(in srgb, var(--bar-text) 12%, transparent); }
 .her-bar-line.live { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bar-accent) 45%, transparent); }
@@ -91,12 +92,12 @@ export class TalkBar {
   /** Said or heard since the conversation was last read back. */
   private pending: PendingLine[] = []
   private thinking = false
-  /** How many lines it shows: a few in the small bar, many in 纯聊模式. */
+  /** How many lines it shows: a scrolling history in the small bar, many in 纯聊模式. */
   private readonly keep: number
 
   constructor(host: BarHost, doc: Document = document, options: { lines?: number } = {}) {
     this.host = host
-    this.keep = options.lines ?? 4
+    this.keep = options.lines ?? 60
     if (doc.getElementById('her-bar-style') === null) {
       const style = doc.createElement('style')
       style.id = 'her-bar-style'

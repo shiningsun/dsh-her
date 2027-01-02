@@ -77,7 +77,7 @@ const STYLE = `
   background: rgba(255,255,255,.14); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
 .her-cm-btn:hover { background: rgba(255,255,255,.24); }
 .her-cm-panel { position: absolute; left: 4vw; top: 70px; bottom: 24px; width: min(560px, 46vw); display: flex; }
-.her-cm-panel .her-bar { display: flex; flex-direction: column; height: 100%; padding: 14px; border-radius: 20px;
+.her-cm-panel .her-bar { display: flex; flex-direction: column; height: 100%; width: 100%; max-width: none; max-height: none; resize: none; padding: 14px; border-radius: 20px;
   background: color-mix(in srgb, var(--her-bar-bg, rgba(24,26,38,.94)) 72%, transparent); }
 .her-cm-panel .her-bar-lines { flex: 1; max-height: none; overflow-y: auto; justify-content: flex-start; margin-bottom: 12px; padding-right: 4px; scrollbar-width: thin; }
 .her-cm-panel .her-bar-lines::before { content: ''; flex: 1; }

@@ -10,7 +10,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { NativeTool } from './design-tools.ts'
 import { SKIN_INTERVIEW } from '../core/skin-guide.ts'
-import type { DshServices, ModelRoute, ScopedContext } from './her-session.ts'
+import { toolNames } from './her-session.ts'
+import type { AgentLike, DshServices, ModelRoute, ScopedContext } from './her-session.ts'
 
 export interface DesignSessionDeps {
   home: string
@@ -66,14 +67,14 @@ export class DesignSession {
     }
   }
 
-  private setup = (agentCtx: ScopedContext) => this.prepare(agentCtx, () => (this.focus === '' ? PROMPT : `${PROMPT}\n\n用户这次点了"+AI"的是：${this.focus}。先读它，再问用户想怎么改（如果用户已经说了，就直接改）。`))
+  private setup = (agentCtx: ScopedContext, agent: AgentLike) => this.prepare(agentCtx, () => (this.focus === '' ? PROMPT : `${PROMPT}\n\n用户这次点了"+AI"的是：${this.focus}。先读它，再问用户想怎么改（如果用户已经说了，就直接改）。`), agent)
 
   /** Her design prompt and tools only (DSH's own tools hidden). */
-  private prepare(agentCtx: ScopedContext, prompt: () => string): void {
+  private prepare(agentCtx: ScopedContext, prompt: () => string, agent?: AgentLike): void {
     agentCtx.systemPrompt?.section({ name: 'dsh-her:design', order: 0, complete: true, interpolate: false, text: prompt })
     agentCtx.systemPrompt?.suppressRuntimeContext?.()
     try {
-      const names = agentCtx.tools.schemas().map(schema => schema.name).filter(name => name !== 'run_code')
+      const names = [...new Set([...toolNames(agentCtx.tools), ...(agent === undefined ? [] : toolNames(agentCtx.tools, agent))])].filter(name => name !== 'run_code')
       if (names.length > 0) agentCtx.tools.restrict({ deny: names })
     } catch (error) {
       this.deps.logger.warn(`dsh-her: design session keeps DSH's tools (${(error as Error).message})`)
@@ -96,7 +97,7 @@ export class DesignSession {
     const workspace = await services.workspaceRegistry?.create(this.deps.room, this.deps.title)
     const handle = await services.agents.create({
       sessionId, meta: { cwd: this.deps.room }, agentOptions: this.deps.route(),
-      setup: (agentCtx: ScopedContext) => this.prepare(agentCtx, () => `${PROMPT}\n\n${SKIN_INTERVIEW}${edit}`),
+      setup: (agentCtx: ScopedContext, agent: AgentLike) => this.prepare(agentCtx, () => `${PROMPT}\n\n${SKIN_INTERVIEW}${edit}`, agent),
     }) as DesignHandle
     this.skinHandles.push(handle)
     try {

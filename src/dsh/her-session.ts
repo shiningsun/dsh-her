@@ -42,7 +42,7 @@ interface UserMessageLike {
   source: { kind: string; [key: string]: unknown }
 }
 
-interface AgentLike {
+export interface AgentLike {
   readonly session: { readonly id: string }
   followup(message: UserMessageLike): void
   /** Context for the next model request, without starting a turn. */
@@ -67,8 +67,10 @@ export interface ScopedContext {
   get?(name: 'agentPresets'): { mount(context: ScopedContext, id?: string): Promise<unknown> } | undefined
   tools: {
     register(definition: unknown): () => void
-    /** Tool schemas as a scope sees them; no scope = the global surface. */
-    schemas(scope?: unknown): Array<{ name: string }>
+    /** Tool definitions as a scope sees them (dsh 0.4+); no scope = the global surface. */
+    getAll?(scope?: unknown): Array<{ name: string }>
+    /** Tool schemas as a scope sees them (dsh ≤ 0.3; removed in 0.4). */
+    schemas?(scope?: unknown): Array<{ name: string }>
     /** Hide global tools from the calling agent scope (scoped registrations stay visible). */
     restrict(filter: { allow?: readonly string[]; deny?: readonly string[] }): () => void
     /** Final execution denial, evaluated after other tool policy. */
@@ -95,12 +97,12 @@ export interface DshServices {
       sessionId: string
       meta?: { cwd?: string; agentPreset?: string }
       agentOptions?: ModelRoute
-      setup?: (agentCtx: ScopedContext) => void | Promise<void>
+      setup?: (agentCtx: ScopedContext, agent: AgentLike) => void | Promise<void>
     }): Promise<AgentHandleLike>
     resume(options: {
       resumeSessionId: string
       agentOptions?: ModelRoute
-      setup?: (agentCtx: ScopedContext) => void | Promise<void>
+      setup?: (agentCtx: ScopedContext, agent: AgentLike) => void | Promise<void>
     }): Promise<AgentHandleLike>
   }
   agentDefaultModel?: { currentSelection(): { provider: string; model: string } | undefined }
@@ -174,6 +176,17 @@ interface SessionRecord {
 /** Her own tools: always usable, so not part of the user's allowlist. */
 const HER_TOOLS: readonly string[] = ['play_action', 'remember', 'recall', 'forget', 'wear_skin', 'skin_get', 'svg_get', 'svg_set']
 
+/**
+ * Tool names a scope sees, on every supported dsh version: 0.4 renamed
+ * `schemas()` to `getAll()`. Without a scope the global surface is listed;
+ * pass her agent to include preset-scope tools (bash, read, write…), which
+ * 0.4 keeps out of the global surface.
+ */
+export function toolNames(tools: ScopedContext['tools'], scope?: unknown): string[] {
+  const list = tools.getAll !== undefined ? tools.getAll(scope) : (tools.schemas?.(scope) ?? [])
+  return list.map(tool => tool.name)
+}
+
 export function globalToolPolicy(names: readonly string[], allow: readonly string[]): { allow: string[]; deny: string[] } {
   const available = [...new Set(names)]
   const allowed = new Set(allow)
@@ -226,8 +239,8 @@ export class HerSession {
     if (tools === undefined) return []
     try {
       const agent = this.handle?.agent
-      const schemas = [...tools.schemas(), ...(agent === undefined ? [] : tools.schemas(agent))]
-      return [...new Set(schemas.map(schema => schema.name))].filter(name => name !== 'run_code' && !HER_TOOLS.includes(name))
+      const names = [...toolNames(tools), ...(agent === undefined ? [] : toolNames(tools, agent))]
+      return [...new Set(names)].filter(name => name !== 'run_code' && !HER_TOOLS.includes(name))
     } catch {
       return []
     }
@@ -369,7 +382,7 @@ export class HerSession {
     await services.loader?.await()
     this.logPolicy('loader-ready')
     const { logger, route } = this.deps
-    const setup = (agentCtx: ScopedContext) => this.composeScope(agentCtx)
+    const setup = (agentCtx: ScopedContext, agent: AgentLike) => this.composeScope(agentCtx, agent)
     const recorded = this.recorded()
     if (recorded !== undefined && this.archived(recorded)) {
       logger.warn(`dsh-her: ${recorded} is archived in DSH; creating a new session`)
@@ -391,7 +404,7 @@ export class HerSession {
     const services = this.deps.services()
     if (services === undefined) throw new Error('DSH 的 agents 服务还不可用')
     const { logger, route } = this.deps
-    const setup = (agentCtx: ScopedContext) => this.composeScope(agentCtx)
+    const setup = (agentCtx: ScopedContext, agent: AgentLike) => this.composeScope(agentCtx, agent)
     const recorded = this.recorded()
     const before = this.segments()
     const sessionId = `dsh-her-${this.deps.cid}-${randomUUID()}`
@@ -435,7 +448,7 @@ export class HerSession {
     this.saveRecord({ movedToTop: true })
   }
 
-  private async composeScope(agentCtx: ScopedContext): Promise<void> {
+  private async composeScope(agentCtx: ScopedContext, agent?: AgentLike): Promise<void> {
     this.latestTools = agentCtx.tools
     try {
       await agentCtx.get?.('agentPresets')?.mount(agentCtx, 'standard')
@@ -444,7 +457,7 @@ export class HerSession {
       this.logPolicy('preset-error', { message: (error as Error).message })
       throw error
     }
-    const allowedTools = this.hideGlobalTools(agentCtx)
+    const allowedTools = this.hideGlobalTools(agentCtx, agent)
     this.logPolicy('allowed-tools', { names: allowedTools })
     if (allowedTools.length > 0) this.deps.logger.info(`dsh-her: allowed DSH tools: ${allowedTools.join(', ')}`)
     agentCtx.systemPrompt?.section({
@@ -572,7 +585,7 @@ export class HerSession {
       this.logPolicy('web-service-missing', { names: [...wanted] })
       return
     }
-    const present = new Set(agentCtx.tools.schemas().map(schema => schema.name))
+    const present = new Set(toolNames(agentCtx.tools))
     const output = {
       schema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
       render: (_args: unknown, value: { text: string }) => [{ type: 'text', text: value.text }],
@@ -632,9 +645,12 @@ export class HerSession {
    * explicit set such as web_fetch and web_search. Her own scoped tools are
    * registered after this restriction and remain visible.
    */
-  private hideGlobalTools(agentCtx: ScopedContext): string[] {
+  private hideGlobalTools(agentCtx: ScopedContext, agent?: AgentLike): string[] {
     try {
-      const available = agentCtx.tools.schemas().map(schema => schema.name)
+      // Global surface plus her agent's scoped view: on dsh 0.4 the preset's
+      // tools (bash, read, write…) only appear in the scoped view, and an
+      // enumeration that misses them leaves them visible on every turn.
+      const available = [...new Set([...toolNames(agentCtx.tools), ...(agent === undefined ? [] : toolNames(agentCtx.tools, agent))])]
       this.logPolicy('available-tools', { available, configured: this.deps.allowedTools() })
       this.deps.availableToolsChanged?.(available)
       const policy = globalToolPolicy(available, this.deps.allowedTools())
