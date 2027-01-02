@@ -7,9 +7,12 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
-const base = `https://github.com/AIcivilization/dsh-her/releases/download/v${version}/`
+// The desktop body's releases are versioned independently of the plugin and
+// live upstream: embed the latest body manifest instead of requiring a body
+// release that matches the plugin's own version.
+const base = 'https://github.com/AIcivilization/dsh-her/releases/latest/download/'
 const res = await fetch(`${base}body-latest.json`, { redirect: 'follow', signal: AbortSignal.timeout(60_000) })
-if (!res.ok) throw new Error(`GitHub 上还没有 v${version} 的发布（${res.status}）：先发布 GitHub Release，再发 npm`)
+if (!res.ok) throw new Error(`读不到最新身体发布（${res.status}）：${base}body-latest.json`)
 const manifest = await res.json()
 if (manifest.version === undefined || typeof manifest.assets !== 'object') throw new Error('body-latest.json 不对')
 writeFileSync('lib/body-release.json', `${JSON.stringify({ base, manifest }, null, 2)}\n`)
