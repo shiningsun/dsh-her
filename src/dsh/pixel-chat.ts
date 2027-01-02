@@ -16,7 +16,8 @@ import { pixelFormat } from '../core/pixel-spec.ts'
 import { cleanPixelInfo, codeBytes, PIXEL_SIZES, PIXEL_STYLES, sizeText, STYLE_NAME, wrapPixelCode, type PixelInfo } from '../core/pixel.ts'
 import { sketchReport, type Sketch } from '../core/pixel-sketch.ts'
 import type { NativeTool } from './design-tools.ts'
-import type { DshServices, ModelRoute, ScopedContext, StreamFrame } from './her-session.ts'
+import { toolNames } from './her-session.ts'
+import type { AgentLike, DshServices, ModelRoute, ScopedContext, StreamFrame } from './her-session.ts'
 import type { DraftView, PixelDrafts } from './pixel-drafts.ts'
 
 export interface ChatItem {
@@ -280,7 +281,7 @@ export class PixelChats {
     const services = this.deps.services()
     if (services === undefined) throw new Error('DSH 的 agents 服务还不可用，过一会儿再试')
     const route = this.deps.route()
-    const setup = (agentCtx: ScopedContext) => this.prepare(id, agentCtx)
+    const setup = (agentCtx: ScopedContext, agent: AgentLike) => this.prepare(id, agentCtx, agent)
     if (c.sessionId !== undefined) {
       try {
         c.handle = await services.agents.resume({ resumeSessionId: c.sessionId, agentOptions: route, setup }) as unknown as Handle
@@ -306,11 +307,11 @@ export class PixelChats {
   }
 
   /** The format, the draft as it is now, our three tools; DSH's own tools hidden. */
-  private prepare(id: string, agentCtx: ScopedContext): void {
+  private prepare(id: string, agentCtx: ScopedContext, agent?: AgentLike): void {
     agentCtx.systemPrompt?.section({ name: 'dsh-her:pixel', order: 0, complete: true, interpolate: false, text: () => pixelPrompt(this.deps.drafts.get(id)) })
     agentCtx.systemPrompt?.suppressRuntimeContext?.()
     try {
-      const names = agentCtx.tools.schemas().map(schema => schema.name).filter(name => name !== 'run_code')
+      const names = [...new Set([...toolNames(agentCtx.tools), ...(agent === undefined ? [] : toolNames(agentCtx.tools, agent))])].filter(name => name !== 'run_code')
       if (names.length > 0) agentCtx.tools.restrict({ deny: names })
     } catch (error) {
       this.deps.logger.warn(`dsh-her: pixel chat keeps DSH's tools (${(error as Error).message})`)
